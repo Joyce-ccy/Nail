@@ -529,7 +529,16 @@
         if (currentBasePrice > 0) {
             itemsList.push({ label: baseName, price: `$${currentBasePrice}` });
         }
-
+        
+        // 3. 卸甲項目
+        if (removalPrice > 0 && removalName) {
+            itemsList.push({
+                label: removalName,
+                price: `$${removalPrice}`
+            });
+            total += removalPrice;
+        }
+        
         // 2. 固定加價
         addonData.forEach((item, i) => { 
             if (addonCounts[i] > 0) { 
@@ -548,15 +557,6 @@
                 }
             } 
         });
-
-        // 3. 卸甲項目
-        if (removalPrice > 0 && removalName) {
-            itemsList.push({
-                label: removalName,
-                price: `$${removalPrice}`
-            });
-            total += removalPrice;
-        }
         
         // 4. 其他加購
         otherData.forEach((item, i) => { 
