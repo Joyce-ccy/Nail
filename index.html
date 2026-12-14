@@ -240,14 +240,14 @@
             </div>
         </section>
 
-        <section id="addons">
-            <h3>2. 固定加價項目</h3>
-        </section>
-
         <section id="removal-addons">
-            <h3>3. 卸甲項目</h3>
+            <h3>2. 卸甲項目</h3>
         </section>
-
+        
+        <section id="addons">
+            <h3>3. 固定加價項目</h3>
+        </section>
+        
         <section id="other-addons">
             <h3>4. 其他加購項目</h3>
         </section>
@@ -274,8 +274,16 @@
     const MAX_COUNT = 10;
     let basePrice = 0, baseName = '';
     let removalIndex = -1, removalPrice = 0, removalName = '', isNoContinue = false;
+
+    // 1. 卸甲項目（組內單選互斥，點擊已勾選項可取消）
+    const removalData = [
+        { name: '本店卸甲續做 $100', price: 100, isNoContinue: false, isToggle: true },
+        { name: '他店卸甲續做 $200', price: 200, isNoContinue: false, isToggle: true },
+        { name: '本店卸甲不續做 $300', price: 300, isNoContinue: true, isToggle: true },
+        { name: '他店卸甲不續做 $400', price: 400, isNoContinue: true, isToggle: true }
+    ];
     
-    // 1. 固定加價項目
+    // 2. 固定加價項目
     const addonData = [
         { name: '跳色 $50', price: 50, showCount: true, unit: '色' },
         { name: '貓眼 $10', price: 10, showCount: true, unit: '指' },
@@ -283,14 +291,6 @@
         { name: '暈染 $30', price: 30, showCount: true, unit: '指' },
         { name: '漸層 $50', price: 50, showCount: true, unit: '指' },
         { name: '法式 $70', price: 70, showCount: true, unit: '指' }
-    ];
-
-    // 2. 卸甲項目（組內單選互斥，點擊已勾選項可取消）
-    const removalData = [
-        { name: '本店卸甲續做 $100', price: 100, isNoContinue: false, isToggle: true },
-        { name: '他店卸甲續做 $200', price: 200, isNoContinue: false, isToggle: true },
-        { name: '本店卸甲不續做 $300', price: 300, isNoContinue: true, isToggle: true },
-        { name: '他店卸甲不續做 $400', price: 400, isNoContinue: true, isToggle: true }
     ];
 
     // 3. 其他加購項目 (isToggle: true 為單選勾選框，isNailArt: true 代表「卸甲不續做」時會同步鎖定)
