@@ -1,732 +1,892 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>美甲計算機 - 工作室專用版</title>
-    <style>
-        :root { 
-            --primary: #3a86ff; /* 質感深藍 */
-            --bg: #0f1319;      /* 極深藍黑 */
-            --card: #1a222d;    /* 深藍灰 */
-            --text: #e2e8f0;    /* 柔和霧白 */
-            --success: #38b000; /* 亮綠色 */
-            --warning: #ff006e; /* 艷粉紅 */
-            --border: #2c3a4e;   /* 邊框線條 */
-            --disabled: #1b2431; /* 禁用背景 */
-            --disabled-text: #4a5d78; /* 禁用文字 */
-        }
-        
-        * { box-sizing: border-box; }
-        body { font-family: -apple-system, "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; }
-        
-        /* 響應式外層總容器 */
-        .app-layout {
-            max-width: 1100px;
-            margin: 0 auto;
-            width: 100%;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JC Nail Studio 預約月曆生成器</title>
+  <!-- Google Fonts: 英文字體 Great Vibes (標題花體) / Caveat + 中文字體 Chiron GoRound TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Chiron+GoRound+TC:wght@400;500;700&family=Great+Vibes&display=swap" rel="stylesheet">
+  <!-- QRCode.js 與 html2canvas (用於匯出圖片) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
-        .container { 
-            max-width: 500px; 
-            margin: auto; 
-            background: var(--card); 
-            padding: 20px; 
-            border-radius: 24px; 
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); 
-            padding-bottom: 240px; /* 手機版預留底部浮動列高度 */
-        }
-        
-        h2 { text-align: center; color: var(--primary); margin-bottom: 20px; font-weight: 800; }
-        section { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
-        h3 { font-size: 15px; color: #94a3b8; margin-bottom: 12px; background: #1e293b; padding: 5px 12px; border-left: 4px solid var(--primary); }
-        
-        /* 自動適應按鈕格狀排版（款式底價專用） */
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 10px; transition: opacity 0.2s ease; }
-        .grid.disabled { opacity: 0.35; pointer-events: none; }
-        
-        .btn-radio { border: 1px solid var(--border); padding: 10px 5px; border-radius: 10px; text-align: center; cursor: pointer; font-size: 13px; background: #131921; color: var(--text); -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; user-select: none; }
-        .btn-radio.active { background: var(--primary); color: #ffffff; border-color: var(--primary); font-weight: bold; }
+  <style>
+    :root {
+      /* 固定：莫蘭迪灰 */
+      --bg-page: #DCE0E2;
+      --bg-card: #E9ECEE;
+      --bg-cell: rgba(244, 246, 247, 0.88);
+      --bg-cell-empty: rgba(222, 226, 229, 0.65);
+      --bg-cell-off: rgba(224, 227, 229, 0.85);
+      --border-color: #C7CDD1;
+      --text-main: #4A4A4A;
+      --text-muted: #767C80;
+      --text-booked: #9BA1A6;
+      --accent-dark: #5C6266;
+      --off-circle-bg: #CDD3D6;
+    }
 
-        /* 項目列（計數器與勾選框共用左右對齊排版） */
-        .item-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; padding: 4px 0; min-height: 38px; transition: all 0.2s ease; }
-        .item-row.toggle-row { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
-        .item-label { font-size: 14px; transition: color 0.2s ease; }
-        .controls { display: flex; align-items: center; gap: 5px; }
-        .counter-input { width: 35px; height: 28px; text-align: center; font-weight: bold; border: 1px solid var(--border); border-radius: 5px; color: var(--primary); background: #131921; }
-        button.circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: #1e293b; color: var(--text); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; }
-        button.circle:active { background: #2c3a4e; transform: scale(0.9); }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-        /* 右側可勾選框框樣式 */
-        .checkbox-box {
-            width: 28px;
-            height: 28px;
-            border-radius: 7px;
-            border: 1.5px solid var(--border);
-            background: #131921;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            flex-shrink: 0;
-        }
-        .checkbox-box svg {
-            width: 17px;
-            height: 17px;
-            stroke: #ffffff;
-            stroke-width: 3;
-            fill: none;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-            opacity: 0;
-            transform: scale(0.5);
-            transition: all 0.15s ease;
-        }
-        .toggle-row.checked .checkbox-box {
-            background: var(--primary);
-            border-color: var(--primary);
-        }
-        .toggle-row.checked .checkbox-box svg {
-            opacity: 1;
-            transform: scale(1);
-        }
-        .toggle-row.checked .item-label {
-            color: #ffffff;
-            font-weight: 600;
-        }
-        .toggle-row:active .checkbox-box {
-            transform: scale(0.9);
-        }
-        
-        /* 防呆鎖定狀態樣式 */
-        .item-row.disabled {
-            opacity: 0.35; 
-            pointer-events: none; 
-        }
-        .item-row.disabled .counter-input,
-        .item-row.disabled .checkbox-box {
-            color: var(--disabled-text);
-            border-color: var(--disabled);
-            background: var(--disabled);
-        }
-        .item-row.disabled button.circle {
-            background: var(--disabled);
-            color: var(--disabled-text);
-            border-color: var(--disabled);
-        }
+    body {
+      font-family: 'Chiron GoRound TC', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+      min-height: 100vh;
+    }
 
-        /* 手機版預設底部浮動區 */
-        .footer { 
-            position: fixed; 
-            bottom: 0; 
-            left: 0; 
-            right: 0; 
-            background: rgba(26, 34, 45, 0.96); 
-            backdrop-filter: blur(15px); 
-            padding: 15px; 
-            box-shadow: 0 -5px 25px rgba(0,0,0,0.6); 
-            z-index: 1000; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            border-top: 1px solid var(--border); 
-        }
-        .footer-inner { width: 100%; max-width: 440px; }
-        
-        .total-header { position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 10px; width: 100%; min-height: 32px; }
-        .total-box { font-size: 20px; font-weight: 800; color: var(--primary); margin: 0; text-align: center; }
-        .reset-btn { position: absolute; right: 0; padding: 6px 14px; background: #2c3a4e; color: #94a3b8; border: none; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
-        
-        /* 明細預覽區 */
-        #preview-area { 
-            font-family: "Courier New", Courier, monospace; 
-            background: #111720; 
-            border-radius: 10px; 
-            padding: 15px; 
-            font-size: 13px; 
-            color: #94a3b8; 
-            margin-bottom: 12px; 
-            white-space: pre-wrap; 
-            height: 125px; 
-            overflow-y: auto; 
-            border: 1px solid var(--border); 
-            width: 100%; 
-            box-sizing: border-box; 
-        }
-        
-        .copy-btn { width: 100%; padding: 14px; background: var(--primary); color: #ffffff; border: none; border-radius: 15px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
-        .copy-btn:active, .reset-btn:active { transform: scale(0.98); }
+    /* 控制面板 */
+    .controls {
+      background: #FFFFFF;
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 24px;
+      max-width: 800px;
+      width: 100%;
+    }
 
-        /* 滑鼠懸停互動效果 (支援電腦/iPad巧控鍵盤) */
-        @media (hover: hover) {
-            .btn-radio:hover { border-color: var(--primary); background: #1e293b; }
-            .btn-radio.active:hover { background: var(--primary); }
-            .toggle-row:hover .checkbox-box { border-color: var(--primary); }
-            .reset-btn:hover { background: var(--warning); color: #ffffff; }
-            .copy-btn:hover { filter: brightness(1.1); }
-            button.circle:hover { border-color: var(--primary); color: var(--primary); }
-        }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
 
-        /* -------------------------------------------------- */
-        /* 平板（iPad）與電腦版響應式適應 (>= 768px)          */
-        /* -------------------------------------------------- */
-        @media (min-width: 768px) {
-            body { padding: 30px 20px; }
-            
-            .app-layout {
-                display: grid;
-                grid-template-columns: 1fr 380px;
-                gap: 24px;
-                align-items: start;
-            }
-            
-            .container {
-                max-width: 100%;
-                margin: 0;
-                padding-bottom: 20px; /* 電腦/平板版移除手機底部預留空間 */
-            }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+    }
 
-            /* 右側明細固定面板 */
-            .footer {
-                position: sticky;
-                top: 30px;
-                bottom: auto;
-                left: auto;
-                right: auto;
-                background: var(--card);
-                border-radius: 24px;
-                border: 1px solid var(--border);
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-                padding: 24px;
-                backdrop-filter: none;
-            }
+    select, input[type="number"], input[type="text"] {
+      padding: 6px 10px;
+      border: 1px solid #C7CDD1;
+      border-radius: 6px;
+      font-size: 15px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      color: var(--text-main);
+      background: #FAFAFA;
+    }
 
-            .footer-inner { max-width: 100%; }
+    button, .btn-link, .file-upload-btn {
+      background-color: var(--accent-dark);
+      color: #FFF;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.2;
+    }
 
-            #preview-area {
-                height: 280px; /* 大螢幕下加高明細視野 */
-            }
-        }
+    button:hover, .btn-link:hover, .file-upload-btn:hover {
+      opacity: 0.88;
+    }
 
-        /* 大型電腦螢幕優化 (>= 1024px) */
-        @media (min-width: 1024px) {
-            .app-layout {
-                grid-template-columns: 1fr 420px;
-                gap: 30px;
-            }
-            #base-grid {
-                grid-template-columns: repeat(4, 1fr); /* 款式底價呈整齊 4 欄 */
-            }
-        }
-    </style>
+    .btn-link-secondary, .btn-outline {
+      background-color: #7D858A;
+    }
+
+    .btn-clear-bg {
+      background-color: #E2E6E9;
+      color: var(--text-main);
+      display: none;
+    }
+
+    #bgFileInput {
+      display: none;
+    }
+
+    .hint {
+      width: 100%;
+      text-align: center;
+      font-size: 13px;
+      color: #767C80;
+    }
+
+    /* 月曆畫布區域 (將匯出為圖片) */
+    #calendar-canvas {
+      width: 800px;
+      background-color: var(--bg-card);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      padding: 46px 44px 34px;
+      border-radius: 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 有上傳背景圖片時的柔和半透明遮罩層，確保深灰文字清晰 */
+    #calendar-canvas.has-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-color: rgba(233, 236, 238, 0.55);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #calendar-canvas > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 標題區塊 */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1.5px solid var(--border-color);
+      padding-bottom: 16px;
+      margin-bottom: 22px;
+    }
+
+    .brand-title {
+      font-family: 'Great Vibes', cursive;
+      font-size: 56px;
+      font-weight: 400;
+      letter-spacing: 1.5px;
+      color: var(--text-main);
+      line-height: 1.05;
+    }
+
+    .date-display {
+      text-align: right;
+    }
+
+    .month-en {
+      font-family: 'Caveat', cursive;
+      font-size: 44px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1;
+    }
+
+    .year-en {
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* 星期列 */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+      text-align: center;
+      font-family: 'Caveat', cursive;
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* 日期網格 */
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+    }
+
+    /* 預設為三個時段長度，超過三個時段時自動往下延伸調整 */
+    .day-cell {
+      background-color: var(--bg-cell);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      min-height: 124px;
+      height: auto;
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .day-cell.empty {
+      background-color: var(--bg-cell-empty);
+      opacity: 0.55;
+    }
+
+    /* 日期數字（點擊開啟設定） */
+    .day-number {
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1;
+      margin-bottom: 4px;
+      cursor: pointer;
+      display: inline-block;
+      align-self: flex-start;
+      padding: 2px 6px;
+      margin-left: -4px;
+      border-radius: 6px;
+      transition: background-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .day-number:hover {
+      background-color: rgba(92, 98, 102, 0.12);
+    }
+
+    /* 時段內容置中 */
+    .day-content {
+      font-family: 'Caveat', 'Chiron GoRound TC', sans-serif;
+      font-size: 18px;
+      color: var(--text-main);
+      line-height: 1.25;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+    }
+
+    /* 可點擊切換刪除線的時段 */
+    .time-item {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0px 6px;
+      transition: background-color 0.15s, color 0.15s;
+      user-select: none;
+      line-height: 1.25;
+    }
+
+    .time-item:hover {
+      background-color: rgba(92, 98, 102, 0.08);
+    }
+
+    .time-item.booked {
+      text-decoration: line-through;
+      text-decoration-thickness: 1.5px;
+      color: var(--text-booked);
+    }
+
+    .day-cell.status-off {
+      background-color: var(--bg-cell-off);
+    }
+
+    /* 「休」字的圓形底徽章 */
+    .off-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background-color: var(--off-circle-bg);
+      color: var(--text-main);
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 21px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0;
+      margin-bottom: 4px;
+    }
+
+    /* 底部資訊與 QR Code */
+    .footer {
+      margin-top: 26px;
+      padding-top: 18px;
+      border-top: 1.5px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .footer-info {
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .qr-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #FFFFFF;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+    }
+
+    .qr-label {
+      font-family: 'Caveat', cursive;
+      font-size: 20px;
+      color: var(--text-main);
+      text-align: right;
+      line-height: 1.1;
+    }
+
+    #qrcode img {
+      display: block;
+    }
+
+    /* 編輯彈跳視窗 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(50, 54, 58, 0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #FFFFFF;
+      width: 360px;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+      color: var(--text-main);
+    }
+
+    .modal-title {
+      font-family: 'Caveat', 'Chiron GoRound TC', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #E5E8EA;
+      padding-bottom: 6px;
+    }
+
+    .mode-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      background: #F1F3F4;
+      color: var(--text-main);
+      border: 1px solid #D1D6DA;
+      padding: 8px 4px;
+      font-size: 15px;
+      border-radius: 6px;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border-color: var(--accent-dark);
+    }
+
+    .time-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .time-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-family: 'Caveat', 'Chiron GoRound TC', cursive;
+      font-size: 20px;
+      background: #F7F8F9;
+      padding: 4px 8px 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #DDE1E4;
+      cursor: pointer;
+    }
+
+    .time-chip-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .delete-slot-btn {
+      background: transparent;
+      color: #9BA1A6;
+      border: none;
+      padding: 0 4px;
+      font-size: 16px;
+      font-family: sans-serif;
+      line-height: 1;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    .delete-slot-btn:hover {
+      color: #C95B5B;
+      background-color: rgba(201, 91, 91, 0.1);
+      opacity: 1;
+    }
+
+    .custom-note {
+      width: 100%;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .custom-hint {
+      font-size: 12px;
+      color: #767C80;
+      margin-bottom: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      background: #E2E6E9;
+      color: var(--text-main);
+    }
+  </style>
 </head>
 <body>
 
-<div class="app-layout">
-    <div class="container">
-        <h2>美甲計算機</h2>
-        
-        <section>
-            <h3>1. 款式底價</h3>
-            <div class="grid" id="base-grid">
-                <div class="btn-radio" onclick="setBase('透明', 400, this)">透明 $400</div>
-                <div class="btn-radio" onclick="setBase('單色', 500, this)">單色 $500</div>
-                <div class="btn-radio" onclick="setBase('貓眼', 600, this)">貓眼 $600</div>
-                <div class="btn-radio" onclick="setBase('鏡面', 700, this)">鏡面 $700</div>
-                <div class="btn-radio" onclick="setBase('暈染', 800, this)">暈染 $800</div>
-                <div class="btn-radio" onclick="setBase('漸層', 1000, this)">漸層 $1000</div>
-                <div class="btn-radio" onclick="setBase('法式', 1200, this)">法式 $1200</div>
-                <div class="btn-radio" onclick="setBase('指定款式', 650, this)">指定款式 $650</div>
-            </div>
-        </section>
+  <!-- 操作控制列 -->
+  <div class="controls">
+    <div class="controls-row">
+      <div class="control-group">
+        <label for="yearInput">年份：</label>
+        <input type="number" id="yearInput" min="2024" max="2035" />
+      </div>
+      <div class="control-group">
+        <label for="monthSelect">月份：</label>
+        <select id="monthSelect">
+          <option value="0">January (1月)</option>
+          <option value="1">February (2月)</option>
+          <option value="2">March (3月)</option>
+          <option value="3">April (4月)</option>
+          <option value="4">May (5月)</option>
+          <option value="5">June (6月)</option>
+          <option value="6">July (7月)</option>
+          <option value="7">August (8月)</option>
+          <option value="8">September (9月)</option>
+          <option value="9">October (10月)</option>
+          <option value="10">November (11月)</option>
+          <option value="11">December (12月)</option>
+        </select>
+      </div>
+      <button onclick="downloadImage()">下載月曆圖片 (PNG)</button>
+      <a href="calculate.html" class="btn-link btn-link-secondary">前往計算機</a>
+    </div>
 
-        <section id="removal-addons">
-            <h3>2. 卸甲項目</h3>
-        </section>
-        
-        <section id="addons">
-            <h3>3. 固定加價項目</h3>
-        </section>
-        
-        <section id="other-addons">
-            <h3>4. 其他加購項目</h3>
-        </section>
+    <div class="controls-row">
+      <label for="bgFileInput" class="file-upload-btn btn-outline">更換背景圖片</label>
+      <input type="file" id="bgFileInput" accept="image/*" />
+      <button type="button" id="clearBgBtn" class="btn-clear-bg" onclick="clearBackgroundImage()">恢復預設背景</button>
+    </div>
 
-        <section id="discounts">
-            <h3>5. 折扣項目</h3>
-        </section>
+    <div class="hint">點一下「日期數字」設定時段 / 休；點一下格子內的「時段」即可加上或取消刪除線</div>
+  </div>
+
+  <!-- 月曆主體 -->
+  <div id="calendar-canvas">
+    <div class="header">
+      <div class="brand-title">JC Nail Studio</div>
+      <div class="date-display">
+        <div class="month-en" id="displayMonth">January</div>
+        <div class="year-en" id="displayYear">2027</div>
+      </div>
+    </div>
+
+    <!-- 每週從週一開始 -->
+    <div class="weekdays">
+      <div>Mon</div>
+      <div>Tue</div>
+      <div>Wed</div>
+      <div>Thu</div>
+      <div>Fri</div>
+      <div>Sat</div>
+      <div>Sun</div>
+    </div>
+
+    <div class="days-grid" id="daysGrid">
+      <!-- 由 JavaScript 自動生成 -->
     </div>
 
     <div class="footer">
-        <div class="footer-inner">
-            <div class="total-header">
-                <div class="total-box">總計: $<span id="total">0</span></div>
-                <button class="reset-btn" onclick="resetCalculator()">一鍵清空</button>
-            </div>
-            
-            <div id="preview-area">尚未選擇項目...</div>
-            <button class="copy-btn" onclick="copyReceipt()">複製明細內容</button>
-        </div>
+      <div class="footer-info">Scan to book your appointment ✦</div>
+      <div class="qr-wrapper">
+        <div class="qr-label">Book<br>Online</div>
+        <div id="qrcode"></div>
+      </div>
     </div>
-</div>
+  </div>
 
-<script>
-    const MAX_COUNT = 10;
-    let basePrice = 0, baseName = '';
-    let removalIndex = -1, removalPrice = 0, removalName = '', isNoContinue = false;
+  <!-- 狀態編輯視窗 -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-title" id="modalTitle">設定日期狀態</div>
 
-    // 1. 卸甲項目（組內單選互斥，點擊已勾選項可取消）
-    const removalData = [
-        { name: '本店卸甲續做 $100', price: 100, isNoContinue: false, isToggle: true },
-        { name: '他店卸甲續做 $200', price: 200, isNoContinue: false, isToggle: true },
-        { name: '本店卸甲不續做 $300', price: 300, isNoContinue: true, isToggle: true },
-        { name: '他店卸甲不續做 $400', price: 400, isNoContinue: true, isToggle: true }
-    ];
-    
-    // 2. 固定加價項目
-    const addonData = [
-        { name: '跳色 $50', price: 50, showCount: true, unit: '色' },
-        { name: '貓眼 $10', price: 10, showCount: true, unit: '指' },
-        { name: '鏡面 $20', price: 20, showCount: true, unit: '指' },
-        { name: '暈染 $30', price: 30, showCount: true, unit: '指' },
-        { name: '漸層 $50', price: 50, showCount: true, unit: '指' },
-        { name: '法式 $70', price: 70, showCount: true, unit: '指' }
-    ];
+      <div class="mode-buttons">
+        <button type="button" class="mode-btn" data-mode="open" onclick="setModalMode('open')">常用時段</button>
+        <button type="button" class="mode-btn" data-mode="off" onclick="setModalMode('off')">休</button>
+      </div>
 
-    // 3. 其他加購項目 (isToggle: true 為單選勾選框，isNailArt: true 代表「卸甲不續做」時會同步鎖定)
-    const otherData = [
-        { name: '卸延甲一指 $20', price: 20, showCount: true, unit: '指', isNailArt: false },
-        { name: '裂甲補甲一指 $50', price: 50, showCount: true, unit: '指', isNailArt: false },
-        { name: '延甲一指 $80', price: 80, showCount: true, unit: '指', isNailArt: false },
-        { name: '貼紙／飾品／轉印 $20', price: 20, showCount: true, unit: '指', isNailArt: true },
-        { name: '簡單造型 $30', price: 30, showCount: true, unit: '指', isNailArt: true },
-        { name: '立體造型 $50', price: 50, showCount: true, unit: '指', isNailArt: true },
-        { name: '遮蓋游離線 $50', price: 50, showCount: false, isNailArt: true, isToggle: true }
+      <div id="timeSection">
+        <div class="time-options" id="timeOptions">
+          <!-- 由 JavaScript 動態生成所有預設與新增時段 -->
+        </div>
+        <input type="text" id="customNoteInput" class="custom-note" placeholder="新增其他時段（例如：11:00, 15:30）" />
+        <div class="custom-hint">可同時輸入多個時段，用逗號、頓號或空白隔開；新增後會同步到其他日期的可選清單，並可點「×」刪除。</div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="clearCurrentDay()">清除</button>
+        <button type="button" class="btn-secondary" onclick="closeModal()">取消</button>
+        <button type="button" onclick="saveCurrentDay()">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
     ];
 
-    // 4. 折扣項目
-    const discountData = [
-        { name: '生日折扣 -$100', price: 100, showCount: false, isToggle: true }
+    const yearInput = document.getElementById("yearInput");
+    const monthSelect = document.getElementById("monthSelect");
+    const daysGrid = document.getElementById("daysGrid");
+    const displayMonth = document.getElementById("displayMonth");
+    const displayYear = document.getElementById("displayYear");
+    const timeOptionsEl = document.getElementById("timeOptions");
+    const calendarCanvas = document.getElementById("calendar-canvas");
+    const bgFileInput = document.getElementById("bgFileInput");
+    const clearBgBtn = document.getElementById("clearBgBtn");
+
+    const editModal = document.getElementById("editModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const timeSection = document.getElementById("timeSection");
+    const customNoteInput = document.getElementById("customNoteInput");
+    const modeButtons = document.querySelectorAll('.mode-btn');
+
+    // 全域時段清單：{ label: '09:00', isCustom: false }
+    const timeSlots = [
+      { label: "09:00", isCustom: false },
+      { label: "10:00", isCustom: false },
+      { label: "13:00", isCustom: false },
+      { label: "13:30", isCustom: false },
+      { label: "18:00", isCustom: false },
+      { label: "19:00", isCustom: false }
     ];
 
-    let addonCounts = Array(addonData.length).fill(0);
-    let otherCounts = Array(otherData.length).fill(0);
-    let discountCounts = Array(discountData.length).fill(0);
+    // 儲存每日資料 { "YYYY-MM-DD": { mode: 'open'|'off', items: [{ text: '09:00', booked: false }] } }
+    const dayData = {};
+    let activeKey = null;
+    let activeMode = "open";
 
-    // 渲染各區塊的 HTML 結構（計數器與可勾選框框統一左右排版）
-    function createRows(data, containerId, prefix) {
-        const container = document.getElementById(containerId);
-        data.forEach((item, index) => {
-            const row = document.createElement('div');
-            row.id = `${prefix}-row-${index}`;
+    // 預設顯示下個月
+    const now = new Date();
+    let defaultMonth = now.getMonth() + 1;
+    let defaultYear = now.getFullYear();
+    if (defaultMonth > 11) {
+      defaultMonth = 0;
+      defaultYear += 1;
+    }
+    yearInput.value = defaultYear;
+    monthSelect.value = defaultMonth;
 
-            if (item.isToggle) {
-                row.className = 'item-row toggle-row';
-                row.onclick = function() { toggleItem(prefix, index); };
-                row.innerHTML = `
-                    <span class="item-label">${item.name}</span>
-                    <div class="controls">
-                        <div class="checkbox-box" aria-hidden="true">
-                            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                        </div>
-                    </div>`;
-            } else {
-                row.className = 'item-row';
-                row.innerHTML = `
-                    <span class="item-label">${item.name}</span>
-                    <div class="controls">
-                        <button class="circle" onclick="updateCount('${prefix}', ${index}, -1)">-</button>
-                        <input type="number" class="counter-input" id="${prefix}-count-${index}" value="0" min="0" max="${MAX_COUNT}" inputmode="numeric" oninput="manualUpdateCount('${prefix}', ${index}, this)">
-                        <button class="circle" onclick="updateCount('${prefix}', ${index}, 1)">+</button>
-                    </div>`;
-            }
+    // 產生 QR Code
+    new QRCode(document.getElementById("qrcode"), {
+      text: "https://pencilnow.app/@jcnailstudio",
+      width: 72,
+      height: 72,
+      colorDark: "#4A4A4A",
+      colorLight: "#FFFFFF",
+      correctLevel: QRCode.CorrectLevel.H
+    });
 
-            container.appendChild(row);
-        });
+    // 上傳更換背景圖片
+    bgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        calendarCanvas.style.backgroundImage = `url('${event.target.result}')`;
+        calendarCanvas.classList.add("has-bg");
+        clearBgBtn.style.display = "inline-flex";
+      };
+      reader.readAsDataURL(file);
+    });
+
+    function clearBackgroundImage() {
+      calendarCanvas.style.backgroundImage = "";
+      calendarCanvas.classList.remove("has-bg");
+      bgFileInput.value = "";
+      clearBgBtn.style.display = "none";
     }
 
-    // 切換勾選項目（卸甲項目組內單選互斥；遮蓋游離線、生日折扣獨立勾選）
-    function toggleItem(prefix, index) {
-        const row = document.getElementById(`${prefix}-row-${index}`);
-        if (!row || row.classList.contains('disabled')) return;
+    function getDayKey(year, month, day) {
+      return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
 
-        if (prefix === 'removal') {
-            removalData.forEach((_, idx) => {
-                const r = document.getElementById(`removal-row-${idx}`);
-                if (r) r.classList.remove('checked');
-            });
+    // 渲染編輯視窗內的時段核取方塊（新增的自訂時段附帶刪除按鈕）
+    function renderModalTimeOptions(selectedTexts = []) {
+      timeOptionsEl.innerHTML = "";
+      timeSlots.forEach((slot, index) => {
+        const chip = document.createElement("div");
+        chip.className = "time-chip";
 
-            if (removalIndex === index) {
-                removalIndex = -1;
-                removalPrice = 0;
-                removalName = '';
-                isNoContinue = false;
-            } else {
-                row.classList.add('checked');
-                removalIndex = index;
-                removalPrice = removalData[index].price;
-                removalName = removalData[index].name.split(' ')[0];
-                isNoContinue = removalData[index].isNoContinue;
-            }
+        const label = document.createElement("label");
+        label.className = "time-chip-left";
 
-            handleNoContinueState();
-        } else if (prefix === 'other') {
-            row.classList.toggle('checked');
-            otherCounts[index] = row.classList.contains('checked') ? 1 : 0;
-        } else if (prefix === 'discount') {
-            row.classList.toggle('checked');
-            discountCounts[index] = row.classList.contains('checked') ? 1 : 0;
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = slot.label;
+        checkbox.checked = selectedTexts.includes(slot.label);
+
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(slot.label));
+        chip.appendChild(label);
+
+        // 如果是自行新增的時段，加上可刪除按鈕
+        if (slot.isCustom) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-slot-btn";
+          delBtn.textContent = "×";
+          delBtn.title = "刪除此自訂時段";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            const currentChecked = Array.from(
+              timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
+            ).map(cb => cb.value);
+
+            timeSlots.splice(index, 1);
+            renderModalTimeOptions(currentChecked);
+          };
+          chip.appendChild(delBtn);
         }
 
-        calculate();
+        timeOptionsEl.appendChild(chip);
+      });
     }
 
-    // 選擇底色款式
-    function setBase(name, price, el) {
-        if (isNoContinue) return;
+    function renderCalendar() {
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
 
-        document.querySelectorAll('#base-grid .btn-radio').forEach(b => b.classList.remove('active'));
-        el.classList.add('active'); 
-        basePrice = price; 
-        baseName = name; 
-        
-        checkConflictAddons();
-        calculate();
+      displayMonth.textContent = MONTH_NAMES[month];
+      displayYear.textContent = year;
+      daysGrid.innerHTML = "";
+
+      // 將 JS 的星期(週日=0, 週一=1...週六=6) 轉為 (週一=0, 週二=1...週日=6)
+      const jsFirstDay = new Date(year, month, 1).getDay();
+      const firstDay = (jsFirstDay + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.className = "day-cell empty";
+        daysGrid.appendChild(emptyCell);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = getDayKey(year, month, day);
+        const data = dayData[key];
+
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+
+        // 點擊日期數字才開啟編輯視窗
+        const num = document.createElement("div");
+        num.className = "day-number";
+        num.textContent = day;
+        num.title = "點一下設定時段 / 休";
+        num.onclick = (e) => {
+          e.stopPropagation();
+          openModal(year, month, day);
+        };
+
+        const content = document.createElement("div");
+        content.className = "day-content";
+
+        if (data) {
+          if (data.mode === "off") {
+            cell.classList.add("status-off");
+            const badge = document.createElement("div");
+            badge.className = "off-badge";
+            badge.textContent = "休";
+            content.appendChild(badge);
+          } else {
+            data.items.forEach((item) => {
+              const span = document.createElement("div");
+              span.className = "time-item" + (item.booked ? " booked" : "");
+              span.textContent = item.text;
+              span.title = "點一下切換刪除線（已約走 / 空檔）";
+              span.onclick = (e) => {
+                e.stopPropagation();
+                item.booked = !item.booked;
+                span.classList.toggle("booked", item.booked);
+              };
+              content.appendChild(span);
+            });
+          }
+        }
+
+        cell.appendChild(num);
+        cell.appendChild(content);
+        daysGrid.appendChild(cell);
+      }
+
+      const totalCells = firstDay + daysInMonth;
+      const remainder = totalCells % 7;
+      if (remainder !== 0) {
+        for (let i = 0; i < 7 - remainder; i++) {
+          const emptyCell = document.createElement("div");
+          emptyCell.className = "day-cell empty";
+          daysGrid.appendChild(emptyCell);
+        }
+      }
     }
 
-    // 檢查底價款式與加價項目的衝突關係並連動鎖定
-    function checkConflictAddons() {
-        addonData.forEach((item, index) => {
-            const cleanName = item.name.split(' ')[0];
-            const rowElement = document.getElementById(`addon-row-${index}`);
-            const inputElement = document.getElementById(`addon-count-${index}`);
+    function openModal(year, month, day) {
+      activeKey = getDayKey(year, month, day);
+      modalTitle.textContent = `${MONTH_NAMES[month]} ${day}, ${year}`;
 
-            if (baseName === cleanName) {
-                addonCounts[index] = 0;
-                if (inputElement) inputElement.value = 0;
-                if (rowElement) rowElement.classList.add('disabled');
-            } else {
-                if (rowElement && rowElement.classList.contains('disabled')) {
-                    rowElement.classList.remove('disabled');
-                }
+      const existing = dayData[activeKey] || { mode: "open", items: [] };
+      setModalMode(existing.mode);
+
+      const existingTexts = existing.items ? existing.items.map(i => i.text) : [];
+      renderModalTimeOptions(existingTexts);
+      customNoteInput.value = "";
+
+      editModal.classList.add("open");
+    }
+
+    function setModalMode(mode) {
+      activeMode = mode;
+      modeButtons.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      timeSection.style.display = mode === "open" ? "block" : "none";
+    }
+
+    function saveCurrentDay() {
+      if (!activeKey) return;
+
+      if (activeMode === "open") {
+        const oldItems = (dayData[activeKey] && dayData[activeKey].items) || [];
+        const bookedMap = {};
+        oldItems.forEach(i => { bookedMap[i.text] = i.booked; });
+
+        const checkboxes = timeOptionsEl.querySelectorAll('input[type="checkbox"]');
+        const selectedLabels = Array.from(checkboxes)
+          .filter(cb => cb.checked)
+          .map(cb => cb.value);
+
+        const rawCustom = customNoteInput.value.trim();
+        if (rawCustom) {
+          const newSlots = rawCustom
+            .split(/[,，、;；\s]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+
+          newSlots.forEach(slotText => {
+            if (!timeSlots.some(s => s.label === slotText)) {
+              timeSlots.push({ label: slotText, isCustom: true });
             }
-        });
-    }
+            if (!selectedLabels.includes(slotText)) {
+              selectedLabels.push(slotText);
+            }
+          });
+        }
 
-    // 處理「卸甲不續做」的介面鎖定連動
-    function handleNoContinueState() {
-        const baseGrid = document.getElementById('base-grid');
+        const selectedItems = selectedLabels.map(text => ({
+          text,
+          booked: !!bookedMap[text]
+        }));
 
-        if (isNoContinue) {
-            basePrice = 0;
-            baseName = '';
-            document.querySelectorAll('#base-grid .btn-radio').forEach(b => b.classList.remove('active'));
-            if (baseGrid) baseGrid.classList.add('disabled');
-
-            addonData.forEach((_, idx) => {
-                const row = document.getElementById(`addon-row-${idx}`);
-                if (row) row.classList.add('disabled');
-            });
-
-            otherData.forEach((item, idx) => {
-                if (item.isNailArt) {
-                    const row = document.getElementById(`other-row-${idx}`);
-                    if (row) row.classList.add('disabled');
-                }
-            });
+        if (selectedItems.length === 0) {
+          delete dayData[activeKey];
         } else {
-            if (baseGrid) baseGrid.classList.remove('disabled');
-            checkConflictAddons();
-            otherData.forEach((item, idx) => {
-                if (item.isNailArt) {
-                    const row = document.getElementById(`other-row-${idx}`);
-                    if (row) row.classList.remove('disabled');
-                }
-            });
+          dayData[activeKey] = { mode: "open", items: selectedItems };
         }
+      } else {
+        dayData[activeKey] = { mode: activeMode, items: [] };
+      }
+
+      closeModal();
+      renderCalendar();
     }
 
-    // 手動輸入數量（限制 0 ~ 10）
-    function manualUpdateCount(prefix, index, inputEl) {
-        let val = parseInt(inputEl.value, 10);
-        if (isNaN(val) || val < 0) val = 0;
-        if (val > MAX_COUNT) val = MAX_COUNT;
-        
-        inputEl.value = val;
-
-        if (prefix === 'addon') {
-            addonCounts[index] = val;
-        } else if (prefix === 'other') {
-            otherCounts[index] = val;
-        } else if (prefix === 'discount') {
-            discountCounts[index] = val;
-        }
-        
-        calculate();
+    function clearCurrentDay() {
+      if (activeKey) {
+        delete dayData[activeKey];
+      }
+      closeModal();
+      renderCalendar();
     }
 
-    // 點擊按鈕加減數量（限制 0 ~ 10）
-    function updateCount(prefix, index, delta) {
-        if (prefix === 'addon') {
-            addonCounts[index] = Math.min(MAX_COUNT, Math.max(0, addonCounts[index] + delta));
-            document.getElementById(`${prefix}-count-${index}`).value = addonCounts[index];
-        } else if (prefix === 'other') {
-            otherCounts[index] = Math.min(MAX_COUNT, Math.max(0, otherCounts[index] + delta));
-            document.getElementById(`${prefix}-count-${index}`).value = otherCounts[index];
-        } else if (prefix === 'discount') {
-            discountCounts[index] = Math.min(MAX_COUNT, Math.max(0, discountCounts[index] + delta));
-            document.getElementById(`${prefix}-count-${index}`).value = discountCounts[index];
-        }
-        calculate();
+    function closeModal() {
+      editModal.classList.remove("open");
+      activeKey = null;
     }
 
-    // 計算半形與全形混合字串的視覺寬度
-    function getVisualLength(str) {
-        let len = 0;
-        for (let i = 0; i < str.length; i++) {
-            len += str.charCodeAt(i) > 127 ? 2 : 1;
-        }
-        return len;
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) closeModal();
+    });
+
+    function downloadImage() {
+      const element = document.getElementById("calendar-canvas");
+      const filename = `JC_Nail_Studio_${MONTH_NAMES[monthSelect.value]}_${yearInput.value}.png`;
+
+      html2canvas(element, {
+        scale: 2,
+        backgroundColor: null,
+        useCORS: true
+      }).then(canvas => {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      });
     }
 
-    // 用全形/半形空白補齊字串寬度
-    function padToVisualLength(str, targetLen) {
-        let currentLen = getVisualLength(str);
-        let needed = targetLen - currentLen;
-        if (needed <= 0) return str;
+    yearInput.addEventListener("change", renderCalendar);
+    monthSelect.addEventListener("change", renderCalendar);
 
-        let padding = '';
-        while (needed >= 2) {
-            padding += '\u3000'; // 全形空白
-            needed -= 2;
-        }
-        if (needed === 1) {
-            padding += ' ';     // 半形空白
-        }
-        return str + padding;
-    }
-
-    // 計算總價與生成明細預覽
-    function calculate() {
-        let currentBasePrice = isNoContinue ? 0 : basePrice;
-        let total = currentBasePrice;
-        
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        const dateStr = `${yyyy}/${mm}/${dd}`;
-
-        if (!baseName && !removalName) {
-            document.getElementById('total').innerText = 0;
-            document.getElementById('preview-area').innerText = "尚未選擇項目...";
-            return;
-        }
-
-        let itemsList = [];
-        
-        // 1. 款式底價
-        if (currentBasePrice > 0) {
-            itemsList.push({ label: baseName, price: `$${currentBasePrice}` });
-        }
-        
-        // 3. 卸甲項目
-        if (removalPrice > 0 && removalName) {
-            itemsList.push({
-                label: removalName,
-                price: `$${removalPrice}`
-            });
-            total += removalPrice;
-        }
-        
-        // 2. 固定加價
-        addonData.forEach((item, i) => { 
-            if (addonCounts[i] > 0) { 
-                const currentPrice = isNoContinue ? 0 : item.price;
-                const itemTotalPrice = currentPrice * addonCounts[i];
-                
-                if (itemTotalPrice > 0) {
-                    const cleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${addonCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${cleanName}${countDisplay}`,
-                        price: `$${itemTotalPrice}`
-                    });
-                    total += itemTotalPrice; 
-                }
-            } 
-        });
-        
-        // 4. 其他加購
-        otherData.forEach((item, i) => { 
-            if (otherCounts[i] > 0) { 
-                const currentPrice = (isNoContinue && item.isNailArt) ? 0 : item.price;
-                const itemTotalPrice = currentPrice * otherCounts[i];
-                
-                if (itemTotalPrice > 0) {
-                    const cleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${otherCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${cleanName}${countDisplay}`,
-                        price: `$${itemTotalPrice}`
-                    });
-                    total += itemTotalPrice; 
-                }
-            } 
-        });
-
-        // 5. 折扣項目
-        discountData.forEach((item, i) => { 
-            if (discountCounts[i] > 0) { 
-                const itemTotalPrice = item.price * discountCounts[i];
-                if (itemTotalPrice > 0) {
-                    const discountCleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${discountCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${discountCleanName}${countDisplay}`,
-                        price: `-$${itemTotalPrice}`
-                    });
-                    total -= itemTotalPrice; 
-                }
-            } 
-        });
-
-        total = Math.max(0, total);
-
-        const totalRow = { label: '總計', price: `$${total}` };
-
-        let maxLabelLen = getVisualLength(totalRow.label);
-        let maxPriceLen = getVisualLength(totalRow.price);
-        
-        itemsList.forEach(item => {
-            maxLabelLen = Math.max(maxLabelLen, getVisualLength(item.label));
-            maxPriceLen = Math.max(maxPriceLen, getVisualLength(item.price));
-        });
-        
-        const targetLabelLen = maxLabelLen + 2;
-        const expectedTotalWidth = targetLabelLen + maxPriceLen;
-        const dividerLine = "*".repeat(expectedTotalWidth + 3);
-
-        let text = `${dateStr}\n`;
-        text += `美甲施作明細\n`;
-        text += `${dividerLine}\n`;
-        itemsList.forEach(item => {
-            const paddedLabel = padToVisualLength(item.label, targetLabelLen);
-            const paddedPrice = item.price.padStart(maxPriceLen, ' ');
-            text += `${paddedLabel}${paddedPrice}\n`;
-        });
-
-        text += `${dividerLine}\n`;
-        
-        const paddedTotalLabel = padToVisualLength(totalRow.label, targetLabelLen);
-        const paddedTotalPrice = totalRow.price.padStart(maxPriceLen, ' ');
-        text += `${paddedTotalLabel}${paddedTotalPrice}`;
-
-        document.getElementById('total').innerText = total;
-        document.getElementById('preview-area').innerText = text;
-    }
-
-    // 複製明細
-    function copyReceipt() {
-        const text = document.getElementById('preview-area').innerText;
-        const btn = document.querySelector('.copy-btn');
-        
-        if ((!baseName && !removalName) || text === '尚未選擇項目...') { 
-            showButtonFeedback(btn, '⚠️ 請先選擇款式或卸甲！', 'var(--warning)');
-            return; 
-        }
-
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(text)
-                .then(() => {
-                    showButtonFeedback(btn, '✅ 明細已複製！', 'var(--success)');
-                })
-                .catch(() => {
-                    fallbackCopyText(text, btn);
-                });
-        } else {
-            fallbackCopyText(text, btn);
-        }
-    }
-
-    function fallbackCopyText(text, btn) {
-        const textSpace = document.createElement("textarea");
-        textSpace.value = text;
-        textSpace.style.position = "fixed";
-        textSpace.style.top = "0";
-        textSpace.style.left = "0";
-        textSpace.style.width = "2em";
-        textSpace.style.height = "2em";
-        textSpace.style.padding = "0";
-        textSpace.style.border = "none";
-        textSpace.style.outline = "none";
-        textSpace.style.boxShadow = "none";
-        textSpace.style.background = "transparent";
-        
-        document.body.appendChild(textSpace);
-        textSpace.focus();
-        textSpace.select();
-        textSpace.setSelectionRange(0, 99999);
-
-        try {
-            const successful = document.execCommand('copy');
-            if (successful) {
-                showButtonFeedback(btn, '✅ 明細已複製！', 'var(--success)');
-            } else {
-                showButtonFeedback(btn, '❌ 複製失敗，請手動複製', 'var(--warning)');
-            }
-        } catch (err) {
-            showButtonFeedback(btn, '❌ 複製失敗，請手動複製', 'var(--warning)');
-        }
-
-        document.body.removeChild(textSpace);
-    }
-
-    function showButtonFeedback(btn, message, color) {
-        const originalText = btn.innerText;
-        const originalBg = 'var(--primary)';
-        btn.innerText = message;
-        btn.style.backgroundColor = color;
-        btn.style.color = '#fff';
-        setTimeout(() => {
-            btn.innerText = originalText;
-            btn.style.backgroundColor = originalBg;
-            btn.style.color = '#ffffff';
-        }, 2000);
-    }
-
-    // 一鍵清空重置
-    function resetCalculator() {
-        basePrice = 0;
-        baseName = '';
-        removalIndex = -1;
-        removalPrice = 0;
-        removalName = '';
-        isNoContinue = false;
-
-        document.querySelectorAll('.btn-radio').forEach(b => b.classList.remove('active', 'disabled'));
-        const baseGrid = document.getElementById('base-grid');
-        if (baseGrid) baseGrid.classList.remove('disabled');
-        
-        addonCounts.fill(0);
-        otherCounts.fill(0);
-        discountCounts.fill(0);
-        
-        document.querySelectorAll('.counter-input').forEach(input => input.value = 0);
-        document.querySelectorAll('.item-row').forEach(row => row.classList.remove('disabled', 'checked'));
-        
-        calculate();
-    }
-
-    // 初始化頁面
-    createRows(addonData, 'addons', 'addon');
-    createRows(removalData, 'removal-addons', 'removal');
-    createRows(otherData, 'other-addons', 'other');
-    createRows(discountData, 'discounts', 'discount');
-</script>
+    // 初始化
+    renderCalendar();
+  </script>
 </body>
 </html>
-
