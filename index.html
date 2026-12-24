@@ -36,20 +36,21 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 24px 16px;
+      padding: 20px 12px 40px;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     /* 控制面板 */
     .controls {
       background: #FFFFFF;
-      padding: 16px 24px;
+      padding: 16px 20px;
       border-radius: 12px;
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       max-width: 680px;
       width: 100%;
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -84,7 +85,7 @@
       background-color: var(--accent-dark);
       color: #FFF;
       border: none;
-      padding: 8px 16px;
+      padding: 8px 14px;
       border-radius: 6px;
       font-size: 14px;
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -95,6 +96,7 @@
       align-items: center;
       justify-content: center;
       line-height: 1.2;
+      white-space: nowrap;
     }
 
     button:hover, .btn-link:hover, .file-upload-btn:hover {
@@ -120,9 +122,21 @@
       text-align: center;
       font-size: 13px;
       color: #767C80;
+      line-height: 1.4;
     }
 
-    /* 月曆畫布區域：直接固定為 Instagram 限時動態比例 9:16 (540 × 960 px，匯出 ×2 = 1080 × 1920 px) */
+    /* 響應式畫布外層容器：由 JS 自動計算寬高與縮放比例 */
+    .canvas-wrapper {
+      width: 540px;
+      height: 960px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      flex-shrink: 0;
+    }
+
+    /* 月曆畫布區域：固定為 Instagram 限時動態比例 9:16 (540 × 960 px，匯出 ×2 = 1080 × 1920 px) */
     #calendar-canvas {
       width: 540px;
       height: 960px;
@@ -140,15 +154,17 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      transform-origin: top center;
+      flex-shrink: 0;
     }
 
     /* 有上傳背景圖片時的柔和半透明遮罩層 */
     #calendar-canvas.has-bg::before {
       content: "";
       position: absolute;
-      inset: 40px 20px; /* 原本是 0；改成 20px 代表上下左右各往內縮 20px */
+      inset: 40px 20px;
       background-color: rgba(255, 255, 255, 0.6);
-      border-radius: 16px; /* 可選：加一點圓角會更柔和 */
+      border-radius: 16px;
       pointer-events: none;
       z-index: 0;
     }
@@ -166,8 +182,8 @@
       font-size: 95px;
       font-weight: 400;
       color: var(--text-main);
-      line-height: 1.05;      
-      opacity:0.6;
+      line-height: 1.05;
+      opacity: 0.6;
     }
 
     /* 月曆本體區塊：獨立於標題與 QR Code，精準置中於整個 9:16 畫布正中央 */
@@ -328,6 +344,7 @@
       background: rgba(50, 54, 58, 0.45);
       align-items: center;
       justify-content: center;
+      padding: 16px;
       z-index: 1000;
     }
 
@@ -337,7 +354,8 @@
 
     .modal {
       background: #FFFFFF;
-      width: 360px;
+      width: 100%;
+      max-width: 360px;
       border-radius: 14px;
       padding: 20px 22px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
@@ -446,6 +464,41 @@
       background: #E2E6E9;
       color: var(--text-main);
     }
+
+    /* 手機版微調 */
+    @media (max-width: 600px) {
+      body {
+        padding: 12px 10px 32px;
+      }
+
+      .controls {
+        padding: 14px 14px;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .controls-row {
+        gap: 8px;
+      }
+
+      .control-group {
+        font-size: 14px;
+      }
+
+      select, input[type="number"] {
+        font-size: 14px;
+        padding: 6px 8px;
+      }
+
+      button, .btn-link, .file-upload-btn {
+        font-size: 13px;
+        padding: 8px 12px;
+      }
+
+      .hint {
+        font-size: 12px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -487,35 +540,38 @@
     <div class="hint">點一下「日期數字」設定時段 / Closed；點一下格子內的「時段」即可加上或取消刪除線</div>
   </div>
 
-  <!-- 月曆主體 (直接為 IG 限動 9:16 比例) -->
-  <div id="calendar-canvas">
-    <div class="header">
-      <div class="month-en" id="displayMonth">January</div>
-    </div>
-
-    <div class="calendar-body">
-      <!-- 每週從週一開始 -->
-      <div class="weekdays">
-        <div>Mon</div>
-        <div>Tue</div>
-        <div>Wed</div>
-        <div>Thur</div>
-        <div>Fri</div>
-        <div>Sat</div>
-        <div>Sun</div>
+  <!-- 響應式畫布外層容器 -->
+  <div class="canvas-wrapper" id="canvasWrapper">
+    <!-- 月曆主體 (直接為 IG 限動 9:16 比例) -->
+    <div id="calendar-canvas">
+      <div class="header">
+        <div class="month-en" id="displayMonth">January</div>
       </div>
 
-      <div class="days-grid" id="daysGrid">
-        <!-- 由 JavaScript 自動生成 -->
-      </div>
-    </div>
-
-    <div class="footer">
-      <div class="footer-bottom">
-        <div class="qr-wrapper">
-          <div id="qrcode"></div>
+      <div class="calendar-body">
+        <!-- 每週從週一開始 -->
+        <div class="weekdays">
+          <div>Mon</div>
+          <div>Tue</div>
+          <div>Wed</div>
+          <div>Thur</div>
+          <div>Fri</div>
+          <div>Sat</div>
+          <div>Sun</div>
         </div>
-        <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
+
+        <div class="days-grid" id="daysGrid">
+          <!-- 由 JavaScript 自動生成 -->
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="footer-bottom">
+          <div class="qr-wrapper">
+            <div id="qrcode"></div>
+          </div>
+          <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
+        </div>
       </div>
     </div>
   </div>
@@ -552,12 +608,15 @@
 
     const IG_STORY_WIDTH = 1080;
     const IG_STORY_HEIGHT = 1920;
+    const CANVAS_BASE_WIDTH = 540;
+    const CANVAS_BASE_HEIGHT = 960;
 
     const yearInput = document.getElementById("yearInput");
     const monthSelect = document.getElementById("monthSelect");
     const daysGrid = document.getElementById("daysGrid");
     const displayMonth = document.getElementById("displayMonth");
     const timeOptionsEl = document.getElementById("timeOptions");
+    const canvasWrapper = document.getElementById("canvasWrapper");
     const calendarCanvas = document.getElementById("calendar-canvas");
     const bgFileInput = document.getElementById("bgFileInput");
     const clearBgBtn = document.getElementById("clearBgBtn");
@@ -582,6 +641,20 @@
     let activeKey = null;
     let activeMode = "open";
     let customBgDataUrl = null;
+    let currentScale = 1;
+
+    // 根據螢幕寬度自動等比例縮放預覽畫布
+    function fitCanvasToScreen() {
+      const sidePadding = 20; // 左右預留空間
+      const availableWidth = window.innerWidth - sidePadding;
+      currentScale = availableWidth < CANVAS_BASE_WIDTH ? (availableWidth / CANVAS_BASE_WIDTH) : 1;
+
+      calendarCanvas.style.transform = `scale(${currentScale})`;
+      canvasWrapper.style.width = `${CANVAS_BASE_WIDTH * currentScale}px`;
+      canvasWrapper.style.height = `${CANVAS_BASE_HEIGHT * currentScale}px`;
+    }
+
+    window.addEventListener("resize", fitCanvasToScreen);
 
     // 預設顯示下個月
     const now = new Date();
@@ -851,21 +924,27 @@
       if (e.target === editModal) closeModal();
     });
 
-    // 直接將 540×960 預覽畫布以 scale: 2 匯出為精準的 1080×1920 px PNG
+    // 下載時暫時還原 scale(1)，確保在手機上也能精準匯出 1080×1920 px PNG
     function downloadImage() {
       const monthNum = String(Number(monthSelect.value) + 1).padStart(2, "0");
       const filename = `JC_Nail_Studio_${monthNum}_${yearInput.value}.png`;
 
+      const prevTransform = calendarCanvas.style.transform;
+      calendarCanvas.style.transform = "scale(1)";
+
       html2canvas(calendarCanvas, {
         scale: 2,
-        width: 540,
-        height: 960,
+        width: CANVAS_BASE_WIDTH,
+        height: CANVAS_BASE_HEIGHT,
         useCORS: true
       }).then(canvas => {
+        calendarCanvas.style.transform = prevTransform;
         const link = document.createElement("a");
         link.download = filename;
         link.href = canvas.toDataURL("image/png");
         link.click();
+      }).catch(() => {
+        calendarCanvas.style.transform = prevTransform;
       });
     }
 
@@ -874,6 +953,7 @@
 
     // 初始化
     renderCalendar();
+    fitCanvasToScreen();
   </script>
 </body>
 </html>
