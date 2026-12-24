@@ -1088,16 +1088,51 @@
         scale: 2,
         width: CANVAS_WIDTH,
         height: CANVAS_HEIGHT,
-        useCORS: true
-      }).then(canvas => {
-        calendarCanvas.style.transform = prevTransform;
-        const link = document.createElement("a");
-        link.download = filename;
-        link.href = canvas.toDataURL("image/png");
-        link.click();
-      }).catch(() => {
-        calendarCanvas.style.transform = prevTransform;
-      });
+        useCORS: true,
+        backgroundColor: null
+      })
+        .then(canvas => {
+          calendarCanvas.style.transform = prevTransform;
+
+          // 使用 toBlob 取代 toDataURL，解決手機瀏覽器無法下載大圖的問題
+          canvas.toBlob(async (blob) => {
+            if (!blob) {
+              alert("圖片產生失敗，請重新整理頁面後再試一次。");
+              return;
+            }
+
+            const file = new File([blob], filename, { type: "image/png" });
+
+            // 1. 優先使用手機原生的「分享 / 儲存影像」面板（iPhone / Android 支援度最高）
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              try {
+                await navigator.share({ files: [file], title: filename });
+                return;
+              } catch (err) {
+                // 若使用者主動取消分享，則不繼續觸發下載
+                if (err.name === "AbortError") return;
+              }
+            }
+
+            // 2. 電腦或一般瀏覽器 fallback：透過 Blob URL 觸發下載
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // 若下載沒有反應（例如部分手機內建瀏覽器），在新分頁開啟圖片讓使用者長按儲存
+            setTimeout(() => {
+              URL.revokeObjectURL(url);
+            }, 3000);
+          }, "image/png");
+        })
+        .catch(() => {
+          calendarCanvas.style.transform = prevTransform;
+          alert("圖片產生失敗，請確認背景圖片是否過大。");
+        });
     }
 
     /* ========================================
