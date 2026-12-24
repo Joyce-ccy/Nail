@@ -4,28 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JC Nail Studio 預約月曆生成器</title>
-  <!-- Google Fonts: 英文字體 Great Vibes (標題花體) / Caveat + 中文字體 Chiron GoRound TC -->
+  <!-- Google Fonts: 英文字體統一 Courgette + 中文字體 Chiron GoRound TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Chiron+GoRound+TC:wght@400;500;700&family=Great+Vibes&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&family=Courgette&display=swap" rel="stylesheet">
   <!-- QRCode.js 與 html2canvas (用於匯出圖片) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <style>
     :root {
-      /* 固定：莫蘭迪灰 */
-      --bg-page: #DCE0E2;
-      --bg-card: #E9ECEE;
-      --bg-cell: rgba(244, 246, 247, 0.88);
-      --bg-cell-empty: rgba(222, 226, 229, 0.65);
-      --bg-cell-off: rgba(224, 227, 229, 0.85);
-      --border-color: #C7CDD1;
-      --text-main: #4A4A4A;
-      --text-muted: #767C80;
+      --bg-page: #EAEBEC;
+      --text-main: #4A4A4A; /* 主要文字改為深灰色 */
+      --text-light: #9EA2A5; /* Closed 等使用的淺灰色 */
       --text-booked: #9BA1A6;
-      --accent-dark: #5C6266;
-      --off-circle-bg: #CDD3D6;
+      --cell-bg: rgba(255, 255, 255, 0.88);
+      --cell-empty-bg: rgba(242, 243, 244, 0.45);
+      --accent-dark: #4A4A4A;
     }
 
     * {
@@ -35,7 +30,7 @@
     }
 
     body {
-      font-family: 'Chiron GoRound TC', sans-serif;
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
       background-color: var(--bg-page);
       color: var(--text-main);
       display: flex;
@@ -55,8 +50,9 @@
       flex-direction: column;
       gap: 10px;
       margin-bottom: 24px;
-      max-width: 800px;
+      max-width: 680px;
       width: 100%;
+      font-family: 'Chiron GoRound TC', sans-serif;
     }
 
     .controls-row {
@@ -79,7 +75,7 @@
       border: 1px solid #C7CDD1;
       border-radius: 6px;
       font-size: 15px;
-      font-family: 'Chiron GoRound TC', sans-serif;
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
       color: var(--text-main);
       background: #FAFAFA;
     }
@@ -126,139 +122,129 @@
       color: #767C80;
     }
 
-    /* 月曆畫布區域 (將匯出為圖片) */
+    /* 月曆畫布區域：直接固定為 Instagram 限時動態比例 9:16 (540 × 960 px，匯出 ×2 = 1080 × 1920 px) */
     #calendar-canvas {
-      width: 800px;
-      background-color: var(--bg-card);
-      background-size: cover;
+      width: 540px;
+      height: 960px;
+      background-color: #F2F3F4;
+      background-image:
+        linear-gradient(125deg, rgba(255,255,255,0.95) 0%, rgba(235,235,235,0.75) 25%, rgba(255,255,255,0.9) 50%, rgba(228,229,230,0.7) 75%, rgba(248,248,248,0.95) 100%);
+      background-size: 100% 100%;
       background-position: center;
       background-repeat: no-repeat;
-      padding: 46px 44px 34px;
-      border-radius: 16px;
+      padding: 64px 24px 56px;
       box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
       color: var(--text-main);
-      border: 1px solid var(--border-color);
       position: relative;
       overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
 
-    /* 有上傳背景圖片時的柔和半透明遮罩層，確保深灰文字清晰 */
+    /* 有上傳背景圖片時的柔和半透明遮罩層 */
     #calendar-canvas.has-bg::before {
       content: "";
       position: absolute;
-      inset: 0;
-      background-color: rgba(233, 236, 238, 0.55);
+      inset: 40px 20px; /* 原本是 0；改成 20px 代表上下左右各往內縮 20px */
+      background-color: rgba(255, 255, 255, 0.6);
+      border-radius: 16px; /* 可選：加一點圓角會更柔和 */
       pointer-events: none;
       z-index: 0;
     }
 
-    #calendar-canvas > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 標題區塊 */
+    /* 置中標題區塊（固定在上方不移動，僅顯示月份） */
     .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      border-bottom: 1.5px solid var(--border-color);
-      padding-bottom: 16px;
-      margin-bottom: 22px;
+      text-align: center;
+      position: relative;
+      z-index: 2;
     }
 
-    .brand-title {
-      font-family: 'Great Vibes', cursive;
-      font-size: 56px;
-      font-weight: 400;
-      letter-spacing: 1.5px;
-      color: var(--text-main);
-      line-height: 1.05;
-    }
-
-    .date-display {
-      text-align: right;
-    }
-
+    /* 英文月份 */
     .month-en {
-      font-family: 'Caveat', cursive;
-      font-size: 44px;
-      font-weight: 600;
+      font-family: 'Courgette', cursive;
+      font-size: 95px;
+      font-weight: 400;
       color: var(--text-main);
-      line-height: 1;
+      line-height: 1.05;      
+      opacity:0.6;
     }
 
-    .year-en {
-      font-family: 'Caveat', cursive;
-      font-size: 26px;
-      color: var(--text-muted);
-      margin-top: 2px;
+    /* 月曆本體區塊：獨立於標題與 QR Code，精準置中於整個 9:16 畫布正中央 */
+    .calendar-body {
+      position: absolute;
+      inset: 0;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      z-index: 1;
+      pointer-events: none;
     }
 
     /* 星期列 */
     .weekdays {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 10px;
-      margin-bottom: 10px;
+      gap: 6px;
+      margin-bottom: 8px;
       text-align: center;
-      font-family: 'Caveat', cursive;
-      font-size: 24px;
-      font-weight: 600;
-      color: var(--text-muted);
+      font-family: 'Courgette', cursive;
+      font-size: 16px;
+      font-weight: 400;
+      color: var(--text-main);
     }
 
-    /* 日期網格 */
+    /* 每個日期為獨立色塊網格 */
     .days-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 10px;
+      gap: 6px;
+      pointer-events: auto;
     }
 
-    /* 預設為三個時段長度，超過三個時段時自動往下延伸調整 */
+    /* 適應 9:16 版面的單日色塊高度 */
     .day-cell {
-      background-color: var(--bg-cell);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      min-height: 124px;
+      background-color: var(--cell-bg);
+      border-radius: 8px;
+      min-height: 92px;
       height: auto;
-      padding: 8px 10px 10px;
+      padding: 5px 4px 6px;
       display: flex;
       flex-direction: column;
       position: relative;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
     }
 
     .day-cell.empty {
-      background-color: var(--bg-cell-empty);
-      opacity: 0.55;
+      background-color: var(--cell-empty-bg);
+      box-shadow: none;
     }
 
-    /* 日期數字（點擊開啟設定） */
+    /* 左上角兩位數日期數字（點擊開啟設定） */
     .day-number {
-      font-family: 'Caveat', cursive;
-      font-size: 26px;
-      font-weight: 600;
+      font-family: 'Courgette', cursive;
+      font-size: 14px;
+      font-weight: 400;
       color: var(--text-main);
       line-height: 1;
-      margin-bottom: 4px;
       cursor: pointer;
       display: inline-block;
       align-self: flex-start;
-      padding: 2px 6px;
-      margin-left: -4px;
-      border-radius: 6px;
+      padding: 2px 3px;
+      border-radius: 4px;
       transition: background-color 0.15s ease;
       flex-shrink: 0;
     }
 
     .day-number:hover {
-      background-color: rgba(92, 98, 102, 0.12);
+      background-color: rgba(0, 0, 0, 0.08);
     }
 
     /* 時段內容置中 */
     .day-content {
-      font-family: 'Caveat', 'Chiron GoRound TC', sans-serif;
-      font-size: 18px;
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      font-size: 13px;
       color: var(--text-main);
       line-height: 1.25;
       flex-grow: 1;
@@ -268,86 +254,70 @@
       justify-content: center;
       text-align: center;
       gap: 2px;
+      padding: 2px 0;
     }
 
-    /* 可點擊切換刪除線的時段 */
+    /* 時段項目：點一下切換刪除線 */
     .time-item {
       cursor: pointer;
       border-radius: 4px;
-      padding: 0px 6px;
+      padding: 0 3px;
       transition: background-color 0.15s, color 0.15s;
       user-select: none;
       line-height: 1.25;
+      color: var(--text-main);
     }
 
     .time-item:hover {
-      background-color: rgba(92, 98, 102, 0.08);
+      background-color: rgba(0, 0, 0, 0.05);
     }
 
     .time-item.booked {
       text-decoration: line-through;
-      text-decoration-thickness: 1.5px;
+      text-decoration-thickness: 1.3px;
       color: var(--text-booked);
     }
 
-    .day-cell.status-off {
-      background-color: var(--bg-cell-off);
+    /* Closed 文字標記 */
+    .off-label {
+      font-family: 'Courgette', cursive;
+      font-size: 14px;
+      color: var(--text-light);
+      letter-spacing: 0.3px;
     }
 
-    /* 「休」字的圓形底徽章 */
-    .off-badge {
-      width: 46px;
-      height: 46px;
-      border-radius: 50%;
-      background-color: var(--off-circle-bg);
-      color: var(--text-main);
-      font-family: 'Chiron GoRound TC', sans-serif;
-      font-size: 21px;
-      font-weight: 500;
+    /* 底部 QR Code 區塊（固定在下方不移動） */
+    .footer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .footer-bottom {
       display: flex;
       align-items: center;
       justify-content: center;
-      letter-spacing: 0;
-      margin-bottom: 4px;
-    }
-
-    /* 底部資訊與 QR Code */
-    .footer {
-      margin-top: 26px;
-      padding-top: 18px;
-      border-top: 1.5px solid var(--border-color);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .footer-info {
-      font-family: 'Caveat', cursive;
-      font-size: 26px;
-      color: var(--text-main);
-      line-height: 1.2;
+      gap: 14px;
     }
 
     .qr-wrapper {
-      display: flex;
-      align-items: center;
-      gap: 14px;
       background: #FFFFFF;
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border-color);
-    }
-
-    .qr-label {
-      font-family: 'Caveat', cursive;
-      font-size: 20px;
-      color: var(--text-main);
-      text-align: right;
-      line-height: 1.1;
+      padding: 5px;
+      border: 1px solid #D5D5D5;
+      border-radius: 8px;
     }
 
     #qrcode img {
       display: block;
+    }
+
+    .footer-handle {
+      font-family: 'Courgette', cursive;
+      font-size: 17px;
+      color: var(--text-main);
+      line-height: 1.3;
     }
 
     /* 編輯彈跳視窗 */
@@ -372,12 +342,13 @@
       padding: 20px 22px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
       color: var(--text-main);
+      font-family: 'Chiron GoRound TC', sans-serif;
     }
 
     .modal-title {
-      font-family: 'Caveat', 'Chiron GoRound TC', sans-serif;
-      font-size: 24px;
-      font-weight: 700;
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      font-size: 22px;
+      font-weight: 400;
       margin-bottom: 14px;
       border-bottom: 1px solid #E5E8EA;
       padding-bottom: 6px;
@@ -419,8 +390,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
-      font-family: 'Caveat', 'Chiron GoRound TC', cursive;
-      font-size: 20px;
+      font-family: 'Courgette', 'Chiron GoRound TC', cursive;
+      font-size: 17px;
       background: #F7F8F9;
       padding: 4px 8px 4px 10px;
       border-radius: 6px;
@@ -503,49 +474,48 @@
           <option value="11">December (12月)</option>
         </select>
       </div>
-      <button onclick="downloadImage()">下載月曆圖片 (PNG)</button>
-      <a href="calculate.html" class="btn-link btn-link-secondary">前往計算機</a>
     </div>
 
     <div class="controls-row">
+      <button onclick="downloadImage()">下載圖檔 (1080×1920)</button>
+      <a href="calculate.html" class="btn-link btn-link-secondary">計算機</a>
       <label for="bgFileInput" class="file-upload-btn btn-outline">更換背景圖片</label>
       <input type="file" id="bgFileInput" accept="image/*" />
       <button type="button" id="clearBgBtn" class="btn-clear-bg" onclick="clearBackgroundImage()">恢復預設背景</button>
     </div>
 
-    <div class="hint">點一下「日期數字」設定時段 / 休；點一下格子內的「時段」即可加上或取消刪除線</div>
+    <div class="hint">點一下「日期數字」設定時段 / Closed；點一下格子內的「時段」即可加上或取消刪除線</div>
   </div>
 
-  <!-- 月曆主體 -->
+  <!-- 月曆主體 (直接為 IG 限動 9:16 比例) -->
   <div id="calendar-canvas">
     <div class="header">
-      <div class="brand-title">JC Nail Studio</div>
-      <div class="date-display">
-        <div class="month-en" id="displayMonth">January</div>
-        <div class="year-en" id="displayYear">2027</div>
+      <div class="month-en" id="displayMonth">January</div>
+    </div>
+
+    <div class="calendar-body">
+      <!-- 每週從週一開始 -->
+      <div class="weekdays">
+        <div>Mon</div>
+        <div>Tue</div>
+        <div>Wed</div>
+        <div>Thur</div>
+        <div>Fri</div>
+        <div>Sat</div>
+        <div>Sun</div>
+      </div>
+
+      <div class="days-grid" id="daysGrid">
+        <!-- 由 JavaScript 自動生成 -->
       </div>
     </div>
 
-    <!-- 每週從週一開始 -->
-    <div class="weekdays">
-      <div>Mon</div>
-      <div>Tue</div>
-      <div>Wed</div>
-      <div>Thu</div>
-      <div>Fri</div>
-      <div>Sat</div>
-      <div>Sun</div>
-    </div>
-
-    <div class="days-grid" id="daysGrid">
-      <!-- 由 JavaScript 自動生成 -->
-    </div>
-
     <div class="footer">
-      <div class="footer-info">Scan to book your appointment ✦</div>
-      <div class="qr-wrapper">
-        <div class="qr-label">Book<br>Online</div>
-        <div id="qrcode"></div>
+      <div class="footer-bottom">
+        <div class="qr-wrapper">
+          <div id="qrcode"></div>
+        </div>
+        <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
       </div>
     </div>
   </div>
@@ -557,13 +527,11 @@
 
       <div class="mode-buttons">
         <button type="button" class="mode-btn" data-mode="open" onclick="setModalMode('open')">常用時段</button>
-        <button type="button" class="mode-btn" data-mode="off" onclick="setModalMode('off')">休</button>
+        <button type="button" class="mode-btn" data-mode="off" onclick="setModalMode('off')">Closed</button>
       </div>
 
       <div id="timeSection">
-        <div class="time-options" id="timeOptions">
-          <!-- 由 JavaScript 動態生成所有預設與新增時段 -->
-        </div>
+        <div class="time-options" id="timeOptions"></div>
         <input type="text" id="customNoteInput" class="custom-note" placeholder="新增其他時段（例如：11:00, 15:30）" />
         <div class="custom-hint">可同時輸入多個時段，用逗號、頓號或空白隔開；新增後會同步到其他日期的可選清單，並可點「×」刪除。</div>
       </div>
@@ -582,11 +550,13 @@
       "July", "August", "September", "October", "November", "December"
     ];
 
+    const IG_STORY_WIDTH = 1080;
+    const IG_STORY_HEIGHT = 1920;
+
     const yearInput = document.getElementById("yearInput");
     const monthSelect = document.getElementById("monthSelect");
     const daysGrid = document.getElementById("daysGrid");
     const displayMonth = document.getElementById("displayMonth");
-    const displayYear = document.getElementById("displayYear");
     const timeOptionsEl = document.getElementById("timeOptions");
     const calendarCanvas = document.getElementById("calendar-canvas");
     const bgFileInput = document.getElementById("bgFileInput");
@@ -598,7 +568,7 @@
     const customNoteInput = document.getElementById("customNoteInput");
     const modeButtons = document.querySelectorAll('.mode-btn');
 
-    // 全域時段清單：{ label: '09:00', isCustom: false }
+    // 全域時段清單
     const timeSlots = [
       { label: "09:00", isCustom: false },
       { label: "10:00", isCustom: false },
@@ -608,10 +578,10 @@
       { label: "19:00", isCustom: false }
     ];
 
-    // 儲存每日資料 { "YYYY-MM-DD": { mode: 'open'|'off', items: [{ text: '09:00', booked: false }] } }
     const dayData = {};
     let activeKey = null;
     let activeMode = "open";
+    let customBgDataUrl = null;
 
     // 預設顯示下個月
     const now = new Date();
@@ -624,31 +594,51 @@
     yearInput.value = defaultYear;
     monthSelect.value = defaultMonth;
 
-    // 產生 QR Code
+    // 產生 QR Code（顏色同步改為深灰色）
     new QRCode(document.getElementById("qrcode"), {
       text: "https://pencilnow.app/@jcnailstudio",
-      width: 72,
-      height: 72,
+      width: 56,
+      height: 56,
       colorDark: "#4A4A4A",
       colorLight: "#FFFFFF",
       correctLevel: QRCode.CorrectLevel.H
     });
 
-    // 上傳更換背景圖片
+    // 將圖片「完整放入並延伸填滿」整個 Instagram 限時動態尺寸 (1080 × 1920 px)，不裁切且不留白邊
+    function stretchImageToInstagramStory(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const offCanvas = document.createElement("canvas");
+        offCanvas.width = IG_STORY_WIDTH;
+        offCanvas.height = IG_STORY_HEIGHT;
+        const ctx = offCanvas.getContext("2d");
+
+        ctx.drawImage(img, 0, 0, IG_STORY_WIDTH, IG_STORY_HEIGHT);
+
+        callback(offCanvas.toDataURL("image/jpeg", 0.92));
+      };
+      img.src = dataUrl;
+    }
+
+    // 上傳更換背景圖片並完整延伸至整個 9:16 背景
     bgFileInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
       reader.onload = (event) => {
-        calendarCanvas.style.backgroundImage = `url('${event.target.result}')`;
-        calendarCanvas.classList.add("has-bg");
-        clearBgBtn.style.display = "inline-flex";
+        stretchImageToInstagramStory(event.target.result, (stretchedDataUrl) => {
+          customBgDataUrl = stretchedDataUrl;
+          calendarCanvas.style.backgroundImage = `url('${customBgDataUrl}')`;
+          calendarCanvas.classList.add("has-bg");
+          clearBgBtn.style.display = "inline-flex";
+        });
       };
       reader.readAsDataURL(file);
     });
 
     function clearBackgroundImage() {
+      customBgDataUrl = null;
       calendarCanvas.style.backgroundImage = "";
       calendarCanvas.classList.remove("has-bg");
       bgFileInput.value = "";
@@ -659,7 +649,7 @@
       return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
 
-    // 渲染編輯視窗內的時段核取方塊（新增的自訂時段附帶刪除按鈕）
+    // 渲染編輯視窗內的時段核取方塊
     function renderModalTimeOptions(selectedTexts = []) {
       timeOptionsEl.innerHTML = "";
       timeSlots.forEach((slot, index) => {
@@ -678,7 +668,6 @@
         label.appendChild(document.createTextNode(slot.label));
         chip.appendChild(label);
 
-        // 如果是自行新增的時段，加上可刪除按鈕
         if (slot.isCustom) {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
@@ -706,13 +695,13 @@
       const month = parseInt(monthSelect.value, 10);
 
       displayMonth.textContent = MONTH_NAMES[month];
-      displayYear.textContent = year;
       daysGrid.innerHTML = "";
 
-      // 將 JS 的星期(週日=0, 週一=1...週六=6) 轉為 (週一=0, 週二=1...週日=6)
       const jsFirstDay = new Date(year, month, 1).getDay();
       const firstDay = (jsFirstDay + 6) % 7;
       const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const totalCells = firstDay + daysInMonth;
+      const remainder = totalCells % 7;
 
       for (let i = 0; i < firstDay; i++) {
         const emptyCell = document.createElement("div");
@@ -727,11 +716,10 @@
         const cell = document.createElement("div");
         cell.className = "day-cell";
 
-        // 點擊日期數字才開啟編輯視窗
         const num = document.createElement("div");
         num.className = "day-number";
-        num.textContent = day;
-        num.title = "點一下設定時段 / 休";
+        num.textContent = String(day).padStart(2, "0");
+        num.title = "點一下設定時段 / Closed";
         num.onclick = (e) => {
           e.stopPropagation();
           openModal(year, month, day);
@@ -742,11 +730,10 @@
 
         if (data) {
           if (data.mode === "off") {
-            cell.classList.add("status-off");
-            const badge = document.createElement("div");
-            badge.className = "off-badge";
-            badge.textContent = "休";
-            content.appendChild(badge);
+            const label = document.createElement("div");
+            label.className = "off-label";
+            label.textContent = "Closed";
+            content.appendChild(label);
           } else {
             data.items.forEach((item) => {
               const span = document.createElement("div");
@@ -768,8 +755,6 @@
         daysGrid.appendChild(cell);
       }
 
-      const totalCells = firstDay + daysInMonth;
-      const remainder = totalCells % 7;
       if (remainder !== 0) {
         for (let i = 0; i < 7 - remainder; i++) {
           const emptyCell = document.createElement("div");
@@ -781,7 +766,7 @@
 
     function openModal(year, month, day) {
       activeKey = getDayKey(year, month, day);
-      modalTitle.textContent = `${MONTH_NAMES[month]} ${day}, ${year}`;
+      modalTitle.textContent = `${MONTH_NAMES[month]} ${String(day).padStart(2, "0")}, ${year}`;
 
       const existing = dayData[activeKey] || { mode: "open", items: [] };
       setModalMode(existing.mode);
@@ -866,13 +851,15 @@
       if (e.target === editModal) closeModal();
     });
 
+    // 直接將 540×960 預覽畫布以 scale: 2 匯出為精準的 1080×1920 px PNG
     function downloadImage() {
-      const element = document.getElementById("calendar-canvas");
-      const filename = `JC_Nail_Studio_${MONTH_NAMES[monthSelect.value]}_${yearInput.value}.png`;
+      const monthNum = String(Number(monthSelect.value) + 1).padStart(2, "0");
+      const filename = `JC_Nail_Studio_${monthNum}_${yearInput.value}.png`;
 
-      html2canvas(element, {
+      html2canvas(calendarCanvas, {
         scale: 2,
-        backgroundColor: null,
+        width: 540,
+        height: 960,
         useCORS: true
       }).then(canvas => {
         const link = document.createElement("a");
