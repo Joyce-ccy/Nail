@@ -24,8 +24,8 @@
       --text-light: #9EA2A5;
       --text-booked: #9BA1A6;
       --cell-bg: rgba(255, 255, 255, 0.88);
-      --cell-holiday-bg: rgba(221, 221, 221, 0.9);
-      --chip-holiday-bg: rgba(235, 235, 235, 0.9);
+      --cell-holiday-bg: rgba(205, 204, 204, 0.9);
+      --chip-holiday-bg: rgba(205, 204, 204, 0.9);
       --chip-holiday-border: #DAD9D9;
       --accent-dark: #4A4A4A;
     }
@@ -43,22 +43,24 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 24px 16px;
+      padding: 20px 12px 32px;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     /* ========================================
-       2. 控制面板與通用元件
+       2. 控制面板與通用元件（流體自適應）
     ======================================== */
     .controls {
       background: #FFFFFF;
-      padding: 16px 24px;
-      border-radius: 12px;
+      /* 內距與間距隨螢幕寬度平滑縮放 */
+      padding: clamp(10px, 2.8vw, 18px) clamp(12px, 3.5vw, 26px);
+      border-radius: clamp(8px, 2vw, 12px);
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      margin-bottom: 24px;
+      gap: clamp(8px, 1.8vw, 12px);
+      margin-bottom: clamp(12px, 2.5vw, 22px);
       max-width: 680px;
       width: 100%;
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -67,7 +69,7 @@
     .controls-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: clamp(6px, 1.5vw, 10px);
       align-items: center;
       justify-content: center;
     }
@@ -75,27 +77,35 @@
     .control-group {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 15px;
+      gap: clamp(4px, 1.2vw, 6px);
+      font-size: clamp(13px, 2.8vw, 15px);
     }
 
     select, input[type="number"], input[type="text"] {
-      padding: 6px 10px;
+      padding: clamp(4px, 1.2vw, 7px) clamp(6px, 1.8vw, 10px);
       border: 1px solid #C7CDD1;
       border-radius: 6px;
-      font-size: 15px;
+      font-size: clamp(13px, 2.8vw, 15px);
       font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
       color: var(--text-main);
       background: #FAFAFA;
+    }
+
+    #yearInput {
+      width: clamp(68px, 16vw, 84px);
+    }
+
+    #monthSelect {
+      max-width: clamp(135px, 36vw, 180px);
     }
 
     button, .btn-link, .file-upload-btn {
       background-color: var(--accent-dark);
       color: #FFFFFF;
       border: none;
-      padding: 8px 16px;
+      padding: clamp(6px, 1.6vw, 9px) clamp(10px, 2.8vw, 16px);
       border-radius: 6px;
-      font-size: 14px;
+      font-size: clamp(12px, 2.6vw, 14px);
       font-family: 'Chiron GoRound TC', sans-serif;
       cursor: pointer;
       transition: opacity 0.2s;
@@ -104,6 +114,7 @@
       align-items: center;
       justify-content: center;
       line-height: 1.2;
+      white-space: nowrap;
     }
 
     button:hover, .btn-link:hover, .file-upload-btn:hover {
@@ -132,16 +143,28 @@
     .hint {
       width: 100%;
       text-align: center;
-      font-size: 13px;
+      font-size: clamp(11px, 2.3vw, 13px);
       color: #767C80;
+      line-height: 1.45;
     }
 
     /* ========================================
-       3. 月曆畫布 (IG 限動 9:16 比例: 540×960)
+       3. 月曆畫布與自適應外層
     ======================================== */
+    .canvas-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: hidden;
+    }
+
+    /* 固定 540×960 供精準匯出，小螢幕由 JS 等比例 transform 縮放 */
     #calendar-canvas {
       width: 540px;
       height: 960px;
+      flex-shrink: 0;
+      transform-origin: top center;
       background-color: #F2F3F4;
       background-image: linear-gradient(
         125deg,
@@ -164,7 +187,6 @@
       justify-content: space-between;
     }
 
-    /* 有上傳背景圖片時的半透明遮罩層 */
     #calendar-canvas.has-bg::before {
       content: "";
       position: absolute;
@@ -175,7 +197,6 @@
       z-index: 0;
     }
 
-    /* 標題區塊 */
     .header {
       text-align: center;
       position: relative;
@@ -191,7 +212,6 @@
       opacity: 0.8;
     }
 
-    /* 月曆本體：固定 top 避免 4/5/6 週切換時跳動 */
     .calendar-body {
       position: absolute;
       inset: 0;
@@ -298,7 +318,6 @@
       letter-spacing: 0.3px;
     }
 
-    /* 底部 QR Code 區塊 */
     .footer {
       display: flex;
       flex-direction: column;
@@ -340,6 +359,7 @@
       display: none;
       position: fixed;
       inset: 0;
+      padding: 16px;
       background: rgba(50, 54, 58, 0.45);
       align-items: center;
       justify-content: center;
@@ -352,9 +372,12 @@
 
     .modal {
       background: #FFFFFF;
-      width: 360px;
+      width: 100%;
+      max-width: 360px;
+      max-height: 90vh;
+      overflow-y: auto;
       border-radius: 14px;
-      padding: 20px 22px;
+      padding: 20px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
       color: var(--text-main);
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -369,7 +392,6 @@
       padding-bottom: 6px;
     }
 
-    /* 多選日期區塊 */
     .date-selector-wrap {
       margin-bottom: 14px;
     }
@@ -395,7 +417,6 @@
       padding: 2px 4px;
       font-size: 12px;
       text-decoration: underline;
-      white-space: nowrap;
     }
 
     .text-btn:hover {
@@ -459,7 +480,6 @@
       pointer-events: none;
     }
 
-    /* 模式按鈕與時段清單 */
     .mode-buttons, .time-options {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -545,6 +565,27 @@
       justify-content: flex-end;
       gap: 8px;
     }
+
+    /* ========================================
+       5. 極小螢幕 RWD 調整
+    ======================================== */
+    @media (max-width: 480px) {
+      body {
+        padding: 12px 8px 24px;
+      }
+
+      /* 讓手機上的操作按鈕平均展開、更好點擊 */
+      .controls-row:nth-child(2) > button,
+      .controls-row:nth-child(2) > .btn-link,
+      .controls-row:nth-child(2) > .file-upload-btn {
+        flex: 1 1 auto;
+        min-width: calc(50% - 6px);
+      }
+
+      .modal {
+        padding: 16px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -586,25 +627,28 @@
     <div class="hint">點一下「日期數字」設定時段 / Closed；點一下格子內的「時段」即可加上或取消刪除線</div>
   </div>
 
-  <!-- 月曆主體 (IG 限動 9:16 比例) -->
-  <div id="calendar-canvas">
-    <div class="header">
-      <div class="month-en" id="displayMonth">January</div>
-    </div>
-
-    <div class="calendar-body">
-      <div class="weekdays">
-        <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
+  <!-- 月曆自適應外層 -->
+  <div class="canvas-stage" id="canvasStage">
+    <!-- 月曆主體 (IG 限動 9:16 比例) -->
+    <div id="calendar-canvas">
+      <div class="header">
+        <div class="month-en" id="displayMonth">January</div>
       </div>
-      <div class="days-grid" id="daysGrid"></div>
-    </div>
 
-    <div class="footer">
-      <div class="footer-bottom">
-        <div class="qr-wrapper">
-          <div id="qrcode"></div>
+      <div class="calendar-body">
+        <div class="weekdays">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
         </div>
-        <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+
+      <div class="footer">
+        <div class="footer-bottom">
+          <div class="qr-wrapper">
+            <div id="qrcode"></div>
+          </div>
+          <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
+        </div>
       </div>
     </div>
   </div>
@@ -655,6 +699,8 @@
       "January", "February", "March", "April", "May", "June",
       "July", "August", "September", "October", "November", "December"
     ];
+    const CANVAS_WIDTH = 540;
+    const CANVAS_HEIGHT = 960;
     const IG_STORY_WIDTH = 1080;
     const IG_STORY_HEIGHT = 1920;
 
@@ -682,6 +728,7 @@
     const monthSelect = document.getElementById("monthSelect");
     const displayMonth = document.getElementById("displayMonth");
     const daysGrid = document.getElementById("daysGrid");
+    const canvasStage = document.getElementById("canvasStage");
     const calendarCanvas = document.getElementById("calendar-canvas");
     const bgFileInput = document.getElementById("bgFileInput");
     const clearBgBtn = document.getElementById("clearBgBtn");
@@ -696,7 +743,17 @@
     const customNoteInput = document.getElementById("customNoteInput");
 
     /* ========================================
-       3. 工具函式
+       3. 響應式畫布縮放
+    ======================================== */
+    function fitCanvasToScreen() {
+      const availableWidth = canvasStage.clientWidth;
+      const scale = Math.min(1, availableWidth / CANVAS_WIDTH);
+      calendarCanvas.style.transform = `scale(${scale})`;
+      canvasStage.style.height = `${Math.ceil(CANVAS_HEIGHT * scale)}px`;
+    }
+
+    /* ========================================
+       4. 工具函式
     ======================================== */
     function isTaiwanHoliday(year, month, day) {
       const dayOfWeek = new Date(year, month, day).getDay();
@@ -712,7 +769,7 @@
     }
 
     /* ========================================
-       4. 背景圖片處理
+       5. 背景圖片處理
     ======================================== */
     function stretchImageToInstagramStory(dataUrl, callback) {
       const img = new Image();
@@ -735,7 +792,7 @@
     }
 
     /* ========================================
-       5. 月曆渲染
+       6. 月曆渲染
     ======================================== */
     function renderCalendar() {
       const year = parseInt(yearInput.value, 10);
@@ -746,14 +803,12 @@
       displayMonth.textContent = MONTH_NAMES[month];
       daysGrid.innerHTML = "";
 
-      // 補齊月初空白格
       for (let i = 0; i < firstDay; i++) {
         const emptyCell = document.createElement("div");
         emptyCell.className = "day-cell empty";
         daysGrid.appendChild(emptyCell);
       }
 
-      // 產生當月日期格
       for (let day = 1; day <= daysInMonth; day++) {
         const key = getDayKey(year, month, day);
         const data = dayData[key];
@@ -799,7 +854,6 @@
         daysGrid.appendChild(cell);
       }
 
-      // 固定補滿至 42 格 (6 週)，維持畫布版面穩定
       const remaining = 42 - (firstDay + daysInMonth);
       for (let i = 0; i < remaining; i++) {
         const emptyCell = document.createElement("div");
@@ -809,7 +863,7 @@
     }
 
     /* ========================================
-       6. 編輯視窗與多選日期操作
+       7. 編輯視窗與多選日期操作
     ======================================== */
     function updateSelectedCount() {
       selectedDateCount.textContent = `已選 ${selectedKeys.size} 天`;
@@ -984,27 +1038,33 @@
     }
 
     /* ========================================
-       7. 匯出圖片
+       8. 匯出圖片 (暫時還原 scale 確保尺寸精準)
     ======================================== */
     function downloadImage() {
       const monthNum = String(Number(monthSelect.value) + 1).padStart(2, "0");
       const filename = `JC_Nail_Studio_${monthNum}_${yearInput.value}.png`;
 
+      const prevTransform = calendarCanvas.style.transform;
+      calendarCanvas.style.transform = "none";
+
       html2canvas(calendarCanvas, {
         scale: 2,
-        width: 540,
-        height: 960,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
         useCORS: true
       }).then(canvas => {
+        calendarCanvas.style.transform = prevTransform;
         const link = document.createElement("a");
         link.download = filename;
         link.href = canvas.toDataURL("image/png");
         link.click();
+      }).catch(() => {
+        calendarCanvas.style.transform = prevTransform;
       });
     }
 
     /* ========================================
-       8. 事件監聽與初始化
+       9. 事件監聽與初始化
     ======================================== */
     bgFileInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
@@ -1027,6 +1087,7 @@
 
     yearInput.addEventListener("change", renderCalendar);
     monthSelect.addEventListener("change", renderCalendar);
+    window.addEventListener("resize", fitCanvasToScreen);
 
     // 預設顯示下個月
     const now = new Date();
@@ -1045,6 +1106,7 @@
     });
 
     renderCalendar();
+    fitCanvasToScreen();
   </script>
 </body>
 </html>
