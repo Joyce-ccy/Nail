@@ -21,11 +21,11 @@
     :root {
       --bg-page: #EAEBEC;
       --text-main: #4A4A4A;
-      --text-light: #9EA2A5;
+      --text-light: #85898b;
       --text-booked: #9BA1A6;
       --cell-bg: rgba(255, 255, 255, 0.88);
-      --cell-holiday-bg: rgba(205, 204, 204, 0.9);
-      --chip-holiday-bg: rgba(205, 204, 204, 0.9);
+      --cell-holiday-bg: rgba(232, 232, 232, 0.9);
+      --chip-holiday-bg: rgba(232, 232, 232, 0.9);
       --chip-holiday-border: #DAD9D9;
       --accent-dark: #4A4A4A;
     }
@@ -292,6 +292,16 @@
       padding: 2px 0;
     }
 
+    .time-row {
+      width: 100%;
+      min-height: 1.35em; /* 保留空白行高度，與單行時段一致 */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
     .time-item {
       cursor: pointer;
       border-radius: 4px;
@@ -311,11 +321,19 @@
       color: var(--text-booked);
     }
 
+    /* Closed 圓形底色標記 */
     .off-label {
       font-family: 'Courgette', cursive;
-      font-size: 14px;
-      color: var(--text-light);
-      letter-spacing: 0.3px;
+      font-size: 12px;
+      color: var(--text-light); /* 文字顏色，可依需求調整 */
+      background-color: #cbcdd0; /* 圓形底色，可依喜好更換 */
+      width: 42px;               /* 寬高一致才會是正圓 */
+      height: 42px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.2px;
     }
 
     .footer {
@@ -803,6 +821,15 @@
       displayMonth.textContent = MONTH_NAMES[month];
       daysGrid.innerHTML = "";
 
+      function getTimeRowIndex(text) {
+      const match = String(text).match(/(\d{1,2})\s*:/);
+      if (!match) return 1; // 若非時間格式，預設放第二行
+      const hour = parseInt(match[1], 10);
+      if (hour < 12) return 0;
+      if (hour < 17) return 1;
+      return 2;
+      }
+
       for (let i = 0; i < firstDay; i++) {
         const emptyCell = document.createElement("div");
         emptyCell.className = "day-cell empty";
@@ -835,18 +862,32 @@
             label.textContent = "Closed";
             content.appendChild(label);
           } else {
-            data.items.forEach((item) => {
+            // 建立固定的 3 個區間列，沒時段也會保留空間
+            const rows = [0, 1, 2].map(() => {
+              const row = document.createElement("div");
+              row.className = "time-row";
+              return row;
+            });
+
+            // 依時間排序後放入對應的列
+            const sortedItems = [...data.items].sort((a, b) =>
+              a.text.localeCompare(b.text, undefined, { numeric: true })
+            );
+
+            sortedItems.forEach((item) => {
               const span = document.createElement("div");
               span.className = "time-item" + (item.booked ? " booked" : "");
               span.textContent = item.text;
-              span.title = "點一下切換刪除線（已約走 / 空檔）";
+              span.title = "點一下切換刪除線（已約走）";
               span.onclick = (e) => {
                 e.stopPropagation();
                 item.booked = !item.booked;
                 span.classList.toggle("booked", item.booked);
               };
-              content.appendChild(span);
+              rows[getTimeRowIndex(item.text)].appendChild(span);
             });
+
+            rows.forEach((row) => content.appendChild(row));
           }
         }
 
