@@ -4,22 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JC Nail Studio 預約月曆生成器</title>
-  <!-- Google Fonts: 英文字體統一 Courgette + 中文字體 Chiron GoRound TC -->
+
+  <!-- Google Fonts: Courgette (英) + Chiron GoRound TC (中) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&family=Courgette&display=swap" rel="stylesheet">
-  <!-- QRCode.js 與 html2canvas (用於匯出圖片) -->
+
+  <!-- QRCode.js 與 html2canvas -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <style>
+    /* ========================================
+       1. 全域變數與基礎重置
+    ======================================== */
     :root {
       --bg-page: #EAEBEC;
-      --text-main: #4A4A4A; /* 主要文字改為深灰色 */
-      --text-light: #9EA2A5; /* Closed 等使用的淺灰色 */
+      --text-main: #4A4A4A;
+      --text-light: #9EA2A5;
       --text-booked: #9BA1A6;
       --cell-bg: rgba(255, 255, 255, 0.88);
-      --cell-empty-bg: rgba(242, 243, 244, 0.45);
+      --cell-holiday-bg: rgba(221, 221, 221, 0.9);
+      --chip-holiday-bg: rgba(235, 235, 235, 0.9);
+      --chip-holiday-border: #DAD9D9;
       --accent-dark: #4A4A4A;
     }
 
@@ -36,21 +43,22 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 20px 12px 40px;
+      padding: 24px 16px;
       min-height: 100vh;
-      overflow-x: hidden;
     }
 
-    /* 控制面板 */
+    /* ========================================
+       2. 控制面板與通用元件
+    ======================================== */
     .controls {
       background: #FFFFFF;
-      padding: 16px 20px;
+      padding: 16px 24px;
       border-radius: 12px;
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
       display: flex;
       flex-direction: column;
       gap: 10px;
-      margin-bottom: 20px;
+      margin-bottom: 24px;
       max-width: 680px;
       width: 100%;
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -83,9 +91,9 @@
 
     button, .btn-link, .file-upload-btn {
       background-color: var(--accent-dark);
-      color: #FFF;
+      color: #FFFFFF;
       border: none;
-      padding: 8px 14px;
+      padding: 8px 16px;
       border-radius: 6px;
       font-size: 14px;
       font-family: 'Chiron GoRound TC', sans-serif;
@@ -96,7 +104,6 @@
       align-items: center;
       justify-content: center;
       line-height: 1.2;
-      white-space: nowrap;
     }
 
     button:hover, .btn-link:hover, .file-upload-btn:hover {
@@ -105,6 +112,11 @@
 
     .btn-link-secondary, .btn-outline {
       background-color: #7D858A;
+    }
+
+    .btn-secondary {
+      background: #E2E6E9;
+      color: var(--text-main);
     }
 
     .btn-clear-bg {
@@ -122,31 +134,27 @@
       text-align: center;
       font-size: 13px;
       color: #767C80;
-      line-height: 1.4;
     }
 
-    /* 響應式畫布外層容器：由 JS 自動計算寬高與縮放比例 */
-    .canvas-wrapper {
-      width: 540px;
-      height: 960px;
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      flex-shrink: 0;
-    }
-
-    /* 月曆畫布區域：固定為 Instagram 限時動態比例 9:16 (540 × 960 px，匯出 ×2 = 1080 × 1920 px) */
+    /* ========================================
+       3. 月曆畫布 (IG 限動 9:16 比例: 540×960)
+    ======================================== */
     #calendar-canvas {
       width: 540px;
       height: 960px;
       background-color: #F2F3F4;
-      background-image:
-        linear-gradient(125deg, rgba(255,255,255,0.95) 0%, rgba(235,235,235,0.75) 25%, rgba(255,255,255,0.9) 50%, rgba(228,229,230,0.7) 75%, rgba(248,248,248,0.95) 100%);
+      background-image: linear-gradient(
+        125deg,
+        rgba(255,255,255,0.95) 0%,
+        rgba(235,235,235,0.75) 25%,
+        rgba(255,255,255,0.9) 50%,
+        rgba(228,229,230,0.7) 75%,
+        rgba(248,248,248,0.95) 100%
+      );
       background-size: 100% 100%;
       background-position: center;
       background-repeat: no-repeat;
-      padding: 64px 24px 56px;
+      padding: 64px 24px 38px;
       box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
       color: var(--text-main);
       position: relative;
@@ -154,77 +162,69 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transform-origin: top center;
-      flex-shrink: 0;
     }
 
-    /* 有上傳背景圖片時的柔和半透明遮罩層 */
+    /* 有上傳背景圖片時的半透明遮罩層 */
     #calendar-canvas.has-bg::before {
       content: "";
       position: absolute;
-      inset: 40px 20px;
+      inset: 30px 10px;
       background-color: rgba(255, 255, 255, 0.6);
       border-radius: 16px;
       pointer-events: none;
       z-index: 0;
     }
 
-    /* 置中標題區塊（固定在上方不移動，僅顯示月份） */
+    /* 標題區塊 */
     .header {
       text-align: center;
       position: relative;
       z-index: 2;
     }
 
-    /* 英文月份 */
     .month-en {
       font-family: 'Courgette', cursive;
       font-size: 95px;
       font-weight: 400;
       color: var(--text-main);
       line-height: 1.05;
-      opacity: 0.6;
+      opacity: 0.8;
     }
 
-    /* 月曆本體區塊：獨立於標題與 QR Code，精準置中於整個 9:16 畫布正中央 */
+    /* 月曆本體：固定 top 避免 4/5/6 週切換時跳動 */
     .calendar-body {
       position: absolute;
       inset: 0;
-      padding: 0 24px;
+      padding: 220px 24px 0;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       z-index: 1;
       pointer-events: none;
     }
 
-    /* 星期列 */
-    .weekdays {
+    .weekdays, .days-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       gap: 6px;
+    }
+
+    .weekdays {
       margin-bottom: 8px;
       text-align: center;
       font-family: 'Courgette', cursive;
       font-size: 16px;
-      font-weight: 400;
       color: var(--text-main);
     }
 
-    /* 每個日期為獨立色塊網格 */
     .days-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
       pointer-events: auto;
     }
 
-    /* 適應 9:16 版面的單日色塊高度 */
     .day-cell {
       background-color: var(--cell-bg);
       border-radius: 8px;
       min-height: 92px;
-      height: auto;
       padding: 5px 4px 6px;
       display: flex;
       flex-direction: column;
@@ -232,20 +232,21 @@
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
     }
 
+    .day-cell.holiday {
+      background-color: var(--cell-holiday-bg);
+    }
+
     .day-cell.empty {
-      background-color: var(--cell-empty-bg);
+      background-color: transparent;
       box-shadow: none;
     }
 
-    /* 左上角兩位數日期數字（點擊開啟設定） */
     .day-number {
       font-family: 'Courgette', cursive;
       font-size: 14px;
-      font-weight: 400;
       color: var(--text-main);
       line-height: 1;
       cursor: pointer;
-      display: inline-block;
       align-self: flex-start;
       padding: 2px 3px;
       border-radius: 4px;
@@ -257,11 +258,9 @@
       background-color: rgba(0, 0, 0, 0.08);
     }
 
-    /* 時段內容置中 */
     .day-content {
       font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
       font-size: 13px;
-      color: var(--text-main);
       line-height: 1.25;
       flex-grow: 1;
       display: flex;
@@ -273,14 +272,12 @@
       padding: 2px 0;
     }
 
-    /* 時段項目：點一下切換刪除線 */
     .time-item {
       cursor: pointer;
       border-radius: 4px;
       padding: 0 3px;
       transition: background-color 0.15s, color 0.15s;
       user-select: none;
-      line-height: 1.25;
       color: var(--text-main);
     }
 
@@ -294,7 +291,6 @@
       color: var(--text-booked);
     }
 
-    /* Closed 文字標記 */
     .off-label {
       font-family: 'Courgette', cursive;
       font-size: 14px;
@@ -302,11 +298,11 @@
       letter-spacing: 0.3px;
     }
 
-    /* 底部 QR Code 區塊（固定在下方不移動） */
+    /* 底部 QR Code 區塊 */
     .footer {
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: flex-end;
       position: relative;
       z-index: 2;
     }
@@ -314,15 +310,15 @@
     .footer-bottom {
       display: flex;
       align-items: center;
-      justify-content: center;
+      justify-content: flex-end;
       gap: 14px;
     }
 
     .qr-wrapper {
       background: #FFFFFF;
-      padding: 5px;
-      border: 1px solid #D5D5D5;
-      border-radius: 8px;
+      padding: 4px;
+      border: 1px solid var(--text-main);
+      border-radius: 6px;
     }
 
     #qrcode img {
@@ -331,12 +327,15 @@
 
     .footer-handle {
       font-family: 'Courgette', cursive;
-      font-size: 17px;
+      font-size: 14px;
       color: var(--text-main);
       line-height: 1.3;
+      transform: translateY(6px);
     }
 
-    /* 編輯彈跳視窗 */
+    /* ========================================
+       4. 編輯彈跳視窗
+    ======================================== */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -344,7 +343,6 @@
       background: rgba(50, 54, 58, 0.45);
       align-items: center;
       justify-content: center;
-      padding: 16px;
       z-index: 1000;
     }
 
@@ -354,8 +352,7 @@
 
     .modal {
       background: #FFFFFF;
-      width: 100%;
-      max-width: 360px;
+      width: 360px;
       border-radius: 14px;
       padding: 20px 22px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
@@ -372,10 +369,104 @@
       padding-bottom: 6px;
     }
 
-    .mode-buttons {
+    /* 多選日期區塊 */
+    .date-selector-wrap {
+      margin-bottom: 14px;
+    }
+
+    .date-selector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #767C80;
+      margin-bottom: 6px;
+    }
+
+    .date-selector-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .text-btn {
+      background: transparent;
+      color: var(--text-main);
+      padding: 2px 4px;
+      font-size: 12px;
+      text-decoration: underline;
+      white-space: nowrap;
+    }
+
+    .text-btn:hover {
+      background: rgba(0, 0, 0, 0.05);
+      opacity: 1;
+    }
+
+    .multi-date-weekdays, .multi-date-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .multi-date-weekdays {
+      text-align: center;
+      font-family: 'Courgette', cursive;
+      font-size: 12px;
+      color: #767C80;
+      margin-bottom: 4px;
+      padding: 0 6px;
+    }
+
+    .multi-date-grid {
+      padding: 6px;
+      background: #F7F8F9;
+      border: 1px solid #DDE1E4;
+      border-radius: 8px;
+    }
+
+    .date-chip {
+      text-align: center;
+      padding: 5px 0;
+      font-family: 'Courgette', cursive;
+      font-size: 13px;
+      border-radius: 5px;
+      border: 1px solid #D1D6DA;
+      background: #FFFFFF;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+    }
+
+    .date-chip:hover {
+      background: #ECEFF1;
+    }
+
+    .date-chip.holiday {
+      background-color: var(--chip-holiday-bg);
+      border-color: var(--chip-holiday-border);
+    }
+
+    .date-chip.selected, .date-chip.holiday.selected {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border-color: var(--accent-dark);
+    }
+
+    .date-chip.empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* 模式按鈕與時段清單 */
+    .mode-buttons, .time-options {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
+    }
+
+    .mode-buttons {
       margin-bottom: 14px;
     }
 
@@ -395,9 +486,6 @@
     }
 
     .time-options {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
       margin-bottom: 12px;
       max-height: 200px;
       overflow-y: auto;
@@ -427,12 +515,10 @@
     .delete-slot-btn {
       background: transparent;
       color: #9BA1A6;
-      border: none;
       padding: 0 4px;
       font-size: 16px;
       font-family: sans-serif;
       line-height: 1;
-      cursor: pointer;
       border-radius: 4px;
     }
 
@@ -458,46 +544,6 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
-    }
-
-    .btn-secondary {
-      background: #E2E6E9;
-      color: var(--text-main);
-    }
-
-    /* 手機版微調 */
-    @media (max-width: 600px) {
-      body {
-        padding: 12px 10px 32px;
-      }
-
-      .controls {
-        padding: 14px 14px;
-        gap: 10px;
-        margin-bottom: 16px;
-      }
-
-      .controls-row {
-        gap: 8px;
-      }
-
-      .control-group {
-        font-size: 14px;
-      }
-
-      select, input[type="number"] {
-        font-size: 14px;
-        padding: 6px 8px;
-      }
-
-      button, .btn-link, .file-upload-btn {
-        font-size: 13px;
-        padding: 8px 12px;
-      }
-
-      .hint {
-        font-size: 12px;
-      }
     }
   </style>
 </head>
@@ -530,7 +576,7 @@
     </div>
 
     <div class="controls-row">
-      <button onclick="downloadImage()">下載圖檔 (1080×1920)</button>
+      <button type="button" onclick="downloadImage()">下載圖檔 (1080×1920)</button>
       <a href="calculate.html" class="btn-link btn-link-secondary">計算機</a>
       <label for="bgFileInput" class="file-upload-btn btn-outline">更換背景圖片</label>
       <input type="file" id="bgFileInput" accept="image/*" />
@@ -540,38 +586,25 @@
     <div class="hint">點一下「日期數字」設定時段 / Closed；點一下格子內的「時段」即可加上或取消刪除線</div>
   </div>
 
-  <!-- 響應式畫布外層容器 -->
-  <div class="canvas-wrapper" id="canvasWrapper">
-    <!-- 月曆主體 (直接為 IG 限動 9:16 比例) -->
-    <div id="calendar-canvas">
-      <div class="header">
-        <div class="month-en" id="displayMonth">January</div>
+  <!-- 月曆主體 (IG 限動 9:16 比例) -->
+  <div id="calendar-canvas">
+    <div class="header">
+      <div class="month-en" id="displayMonth">January</div>
+    </div>
+
+    <div class="calendar-body">
+      <div class="weekdays">
+        <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
       </div>
+      <div class="days-grid" id="daysGrid"></div>
+    </div>
 
-      <div class="calendar-body">
-        <!-- 每週從週一開始 -->
-        <div class="weekdays">
-          <div>Mon</div>
-          <div>Tue</div>
-          <div>Wed</div>
-          <div>Thur</div>
-          <div>Fri</div>
-          <div>Sat</div>
-          <div>Sun</div>
+    <div class="footer">
+      <div class="footer-bottom">
+        <div class="qr-wrapper">
+          <div id="qrcode"></div>
         </div>
-
-        <div class="days-grid" id="daysGrid">
-          <!-- 由 JavaScript 自動生成 -->
-        </div>
-      </div>
-
-      <div class="footer">
-        <div class="footer-bottom">
-          <div class="qr-wrapper">
-            <div id="qrcode"></div>
-          </div>
-          <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
-        </div>
+        <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
       </div>
     </div>
   </div>
@@ -580,6 +613,20 @@
   <div class="modal-backdrop" id="editModal">
     <div class="modal">
       <div class="modal-title" id="modalTitle">設定日期狀態</div>
+
+      <div class="date-selector-wrap">
+        <div class="date-selector-header">
+          <span id="selectedDateCount">已選 1 天</span>
+          <div class="date-selector-actions">
+            <button type="button" class="text-btn" onclick="selectAllDates()">全選</button>
+            <button type="button" class="text-btn" onclick="resetToActiveDate()">只選這天</button>
+          </div>
+        </div>
+        <div class="multi-date-weekdays">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div class="multi-date-grid" id="multiDateGrid"></div>
+      </div>
 
       <div class="mode-buttons">
         <button type="button" class="mode-btn" data-mode="open" onclick="setModalMode('open')">常用時段</button>
@@ -601,33 +648,16 @@
   </div>
 
   <script>
+    /* ========================================
+       1. 常數與狀態資料
+    ======================================== */
     const MONTH_NAMES = [
       "January", "February", "March", "April", "May", "June",
       "July", "August", "September", "October", "November", "December"
     ];
-
     const IG_STORY_WIDTH = 1080;
     const IG_STORY_HEIGHT = 1920;
-    const CANVAS_BASE_WIDTH = 540;
-    const CANVAS_BASE_HEIGHT = 960;
 
-    const yearInput = document.getElementById("yearInput");
-    const monthSelect = document.getElementById("monthSelect");
-    const daysGrid = document.getElementById("daysGrid");
-    const displayMonth = document.getElementById("displayMonth");
-    const timeOptionsEl = document.getElementById("timeOptions");
-    const canvasWrapper = document.getElementById("canvasWrapper");
-    const calendarCanvas = document.getElementById("calendar-canvas");
-    const bgFileInput = document.getElementById("bgFileInput");
-    const clearBgBtn = document.getElementById("clearBgBtn");
-
-    const editModal = document.getElementById("editModal");
-    const modalTitle = document.getElementById("modalTitle");
-    const timeSection = document.getElementById("timeSection");
-    const customNoteInput = document.getElementById("customNoteInput");
-    const modeButtons = document.querySelectorAll('.mode-btn');
-
-    // 全域時段清單
     const timeSlots = [
       { label: "09:00", isCustom: false },
       { label: "10:00", isCustom: false },
@@ -641,74 +671,60 @@
     let activeKey = null;
     let activeMode = "open";
     let customBgDataUrl = null;
-    let currentScale = 1;
+    let selectedKeys = new Set();
+    let currentModalYear = null;
+    let currentModalMonth = null;
 
-    // 根據螢幕寬度自動等比例縮放預覽畫布
-    function fitCanvasToScreen() {
-      const sidePadding = 20; // 左右預留空間
-      const availableWidth = window.innerWidth - sidePadding;
-      currentScale = availableWidth < CANVAS_BASE_WIDTH ? (availableWidth / CANVAS_BASE_WIDTH) : 1;
+    /* ========================================
+       2. DOM 元素
+    ======================================== */
+    const yearInput = document.getElementById("yearInput");
+    const monthSelect = document.getElementById("monthSelect");
+    const displayMonth = document.getElementById("displayMonth");
+    const daysGrid = document.getElementById("daysGrid");
+    const calendarCanvas = document.getElementById("calendar-canvas");
+    const bgFileInput = document.getElementById("bgFileInput");
+    const clearBgBtn = document.getElementById("clearBgBtn");
 
-      calendarCanvas.style.transform = `scale(${currentScale})`;
-      canvasWrapper.style.width = `${CANVAS_BASE_WIDTH * currentScale}px`;
-      canvasWrapper.style.height = `${CANVAS_BASE_HEIGHT * currentScale}px`;
+    const editModal = document.getElementById("editModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const multiDateGrid = document.getElementById("multiDateGrid");
+    const selectedDateCount = document.getElementById("selectedDateCount");
+    const modeButtons = document.querySelectorAll(".mode-btn");
+    const timeSection = document.getElementById("timeSection");
+    const timeOptionsEl = document.getElementById("timeOptions");
+    const customNoteInput = document.getElementById("customNoteInput");
+
+    /* ========================================
+       3. 工具函式
+    ======================================== */
+    function isTaiwanHoliday(year, month, day) {
+      const dayOfWeek = new Date(year, month, day).getDay();
+      return dayOfWeek === 0 || dayOfWeek === 6;
     }
 
-    window.addEventListener("resize", fitCanvasToScreen);
-
-    // 預設顯示下個月
-    const now = new Date();
-    let defaultMonth = now.getMonth() + 1;
-    let defaultYear = now.getFullYear();
-    if (defaultMonth > 11) {
-      defaultMonth = 0;
-      defaultYear += 1;
+    function getDayKey(year, month, day) {
+      return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
-    yearInput.value = defaultYear;
-    monthSelect.value = defaultMonth;
 
-    // 產生 QR Code（顏色同步改為深灰色）
-    new QRCode(document.getElementById("qrcode"), {
-      text: "https://pencilnow.app/@jcnailstudio",
-      width: 56,
-      height: 56,
-      colorDark: "#4A4A4A",
-      colorLight: "#FFFFFF",
-      correctLevel: QRCode.CorrectLevel.H
-    });
+    function getMondayFirstDay(year, month) {
+      return (new Date(year, month, 1).getDay() + 6) % 7;
+    }
 
-    // 將圖片「完整放入並延伸填滿」整個 Instagram 限時動態尺寸 (1080 × 1920 px)，不裁切且不留白邊
+    /* ========================================
+       4. 背景圖片處理
+    ======================================== */
     function stretchImageToInstagramStory(dataUrl, callback) {
       const img = new Image();
       img.onload = () => {
         const offCanvas = document.createElement("canvas");
         offCanvas.width = IG_STORY_WIDTH;
         offCanvas.height = IG_STORY_HEIGHT;
-        const ctx = offCanvas.getContext("2d");
-
-        ctx.drawImage(img, 0, 0, IG_STORY_WIDTH, IG_STORY_HEIGHT);
-
+        offCanvas.getContext("2d").drawImage(img, 0, 0, IG_STORY_WIDTH, IG_STORY_HEIGHT);
         callback(offCanvas.toDataURL("image/jpeg", 0.92));
       };
       img.src = dataUrl;
     }
-
-    // 上傳更換背景圖片並完整延伸至整個 9:16 背景
-    bgFileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        stretchImageToInstagramStory(event.target.result, (stretchedDataUrl) => {
-          customBgDataUrl = stretchedDataUrl;
-          calendarCanvas.style.backgroundImage = `url('${customBgDataUrl}')`;
-          calendarCanvas.classList.add("has-bg");
-          clearBgBtn.style.display = "inline-flex";
-        });
-      };
-      reader.readAsDataURL(file);
-    });
 
     function clearBackgroundImage() {
       customBgDataUrl = null;
@@ -718,76 +734,32 @@
       clearBgBtn.style.display = "none";
     }
 
-    function getDayKey(year, month, day) {
-      return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    }
-
-    // 渲染編輯視窗內的時段核取方塊
-    function renderModalTimeOptions(selectedTexts = []) {
-      timeOptionsEl.innerHTML = "";
-      timeSlots.forEach((slot, index) => {
-        const chip = document.createElement("div");
-        chip.className = "time-chip";
-
-        const label = document.createElement("label");
-        label.className = "time-chip-left";
-
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.value = slot.label;
-        checkbox.checked = selectedTexts.includes(slot.label);
-
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(slot.label));
-        chip.appendChild(label);
-
-        if (slot.isCustom) {
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "delete-slot-btn";
-          delBtn.textContent = "×";
-          delBtn.title = "刪除此自訂時段";
-          delBtn.onclick = (e) => {
-            e.stopPropagation();
-            const currentChecked = Array.from(
-              timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
-            ).map(cb => cb.value);
-
-            timeSlots.splice(index, 1);
-            renderModalTimeOptions(currentChecked);
-          };
-          chip.appendChild(delBtn);
-        }
-
-        timeOptionsEl.appendChild(chip);
-      });
-    }
-
+    /* ========================================
+       5. 月曆渲染
+    ======================================== */
     function renderCalendar() {
       const year = parseInt(yearInput.value, 10);
       const month = parseInt(monthSelect.value, 10);
+      const firstDay = getMondayFirstDay(year, month);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
 
       displayMonth.textContent = MONTH_NAMES[month];
       daysGrid.innerHTML = "";
 
-      const jsFirstDay = new Date(year, month, 1).getDay();
-      const firstDay = (jsFirstDay + 6) % 7;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const totalCells = firstDay + daysInMonth;
-      const remainder = totalCells % 7;
-
+      // 補齊月初空白格
       for (let i = 0; i < firstDay; i++) {
         const emptyCell = document.createElement("div");
         emptyCell.className = "day-cell empty";
         daysGrid.appendChild(emptyCell);
       }
 
+      // 產生當月日期格
       for (let day = 1; day <= daysInMonth; day++) {
         const key = getDayKey(year, month, day);
         const data = dayData[key];
 
         const cell = document.createElement("div");
-        cell.className = "day-cell";
+        cell.className = "day-cell" + (isTaiwanHoliday(year, month, day) ? " holiday" : "");
 
         const num = document.createElement("div");
         num.className = "day-number";
@@ -823,32 +795,112 @@
           }
         }
 
-        cell.appendChild(num);
-        cell.appendChild(content);
+        cell.append(num, content);
         daysGrid.appendChild(cell);
       }
 
-      if (remainder !== 0) {
-        for (let i = 0; i < 7 - remainder; i++) {
-          const emptyCell = document.createElement("div");
-          emptyCell.className = "day-cell empty";
-          daysGrid.appendChild(emptyCell);
-        }
+      // 固定補滿至 42 格 (6 週)，維持畫布版面穩定
+      const remaining = 42 - (firstDay + daysInMonth);
+      for (let i = 0; i < remaining; i++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.className = "day-cell empty";
+        daysGrid.appendChild(emptyCell);
       }
     }
 
-    function openModal(year, month, day) {
-      activeKey = getDayKey(year, month, day);
-      modalTitle.textContent = `${MONTH_NAMES[month]} ${String(day).padStart(2, "0")}, ${year}`;
+    /* ========================================
+       6. 編輯視窗與多選日期操作
+    ======================================== */
+    function updateSelectedCount() {
+      selectedDateCount.textContent = `已選 ${selectedKeys.size} 天`;
+    }
 
-      const existing = dayData[activeKey] || { mode: "open", items: [] };
-      setModalMode(existing.mode);
+    function renderMultiDateGrid(year, month) {
+      multiDateGrid.innerHTML = "";
+      const firstDay = getMondayFirstDay(year, month);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-      const existingTexts = existing.items ? existing.items.map(i => i.text) : [];
-      renderModalTimeOptions(existingTexts);
-      customNoteInput.value = "";
+      for (let i = 0; i < firstDay; i++) {
+        const emptyChip = document.createElement("div");
+        emptyChip.className = "date-chip empty";
+        multiDateGrid.appendChild(emptyChip);
+      }
 
-      editModal.classList.add("open");
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = getDayKey(year, month, d);
+        const chip = document.createElement("div");
+        chip.className =
+          "date-chip" +
+          (isTaiwanHoliday(year, month, d) ? " holiday" : "") +
+          (selectedKeys.has(key) ? " selected" : "");
+        chip.textContent = String(d).padStart(2, "0");
+        chip.onclick = () => {
+          if (selectedKeys.has(key)) {
+            if (selectedKeys.size > 1) {
+              selectedKeys.delete(key);
+              chip.classList.remove("selected");
+            }
+          } else {
+            selectedKeys.add(key);
+            chip.classList.add("selected");
+          }
+          updateSelectedCount();
+        };
+        multiDateGrid.appendChild(chip);
+      }
+      updateSelectedCount();
+    }
+
+    function selectAllDates() {
+      const daysInMonth = new Date(currentModalYear, currentModalMonth + 1, 0).getDate();
+      for (let d = 1; d <= daysInMonth; d++) {
+        selectedKeys.add(getDayKey(currentModalYear, currentModalMonth, d));
+      }
+      renderMultiDateGrid(currentModalYear, currentModalMonth);
+    }
+
+    function resetToActiveDate() {
+      selectedKeys.clear();
+      if (activeKey) selectedKeys.add(activeKey);
+      renderMultiDateGrid(currentModalYear, currentModalMonth);
+    }
+
+    function renderModalTimeOptions(selectedTexts = []) {
+      timeOptionsEl.innerHTML = "";
+      timeSlots.forEach((slot, index) => {
+        const chip = document.createElement("div");
+        chip.className = "time-chip";
+
+        const label = document.createElement("label");
+        label.className = "time-chip-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = slot.label;
+        checkbox.checked = selectedTexts.includes(slot.label);
+
+        label.append(checkbox, document.createTextNode(slot.label));
+        chip.appendChild(label);
+
+        if (slot.isCustom) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-slot-btn";
+          delBtn.textContent = "×";
+          delBtn.title = "刪除此自訂時段";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            const currentChecked = Array.from(
+              timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
+            ).map(cb => cb.value);
+            timeSlots.splice(index, 1);
+            renderModalTimeOptions(currentChecked);
+          };
+          chip.appendChild(delBtn);
+        }
+
+        timeOptionsEl.appendChild(chip);
+      });
     }
 
     function setModalMode(mode) {
@@ -859,27 +911,33 @@
       timeSection.style.display = mode === "open" ? "block" : "none";
     }
 
+    function openModal(year, month, day) {
+      currentModalYear = year;
+      currentModalMonth = month;
+      activeKey = getDayKey(year, month, day);
+      selectedKeys = new Set([activeKey]);
+
+      modalTitle.textContent = `${MONTH_NAMES[month]} ${year}`;
+      const existing = dayData[activeKey] || { mode: "open", items: [] };
+      setModalMode(existing.mode);
+
+      renderModalTimeOptions(existing.items ? existing.items.map(i => i.text) : []);
+      customNoteInput.value = "";
+      renderMultiDateGrid(year, month);
+      editModal.classList.add("open");
+    }
+
     function saveCurrentDay() {
-      if (!activeKey) return;
+      if (selectedKeys.size === 0) return;
 
       if (activeMode === "open") {
-        const oldItems = (dayData[activeKey] && dayData[activeKey].items) || [];
-        const bookedMap = {};
-        oldItems.forEach(i => { bookedMap[i.text] = i.booked; });
-
-        const checkboxes = timeOptionsEl.querySelectorAll('input[type="checkbox"]');
-        const selectedLabels = Array.from(checkboxes)
-          .filter(cb => cb.checked)
-          .map(cb => cb.value);
+        const selectedLabels = Array.from(
+          timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
+        ).map(cb => cb.value);
 
         const rawCustom = customNoteInput.value.trim();
         if (rawCustom) {
-          const newSlots = rawCustom
-            .split(/[,，、;；\s]+/)
-            .map(s => s.trim())
-            .filter(Boolean);
-
-          newSlots.forEach(slotText => {
+          rawCustom.split(/[,，、;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(slotText => {
             if (!timeSlots.some(s => s.label === slotText)) {
               timeSlots.push({ label: slotText, isCustom: true });
             }
@@ -889,18 +947,24 @@
           });
         }
 
-        const selectedItems = selectedLabels.map(text => ({
-          text,
-          booked: !!bookedMap[text]
-        }));
+        selectedKeys.forEach(key => {
+          const oldItems = (dayData[key] && dayData[key].items) || [];
+          const bookedMap = Object.fromEntries(oldItems.map(i => [i.text, i.booked]));
+          const selectedItems = selectedLabels.map(text => ({
+            text,
+            booked: !!bookedMap[text]
+          }));
 
-        if (selectedItems.length === 0) {
-          delete dayData[activeKey];
-        } else {
-          dayData[activeKey] = { mode: "open", items: selectedItems };
-        }
+          if (selectedItems.length === 0) {
+            delete dayData[key];
+          } else {
+            dayData[key] = { mode: "open", items: selectedItems };
+          }
+        });
       } else {
-        dayData[activeKey] = { mode: activeMode, items: [] };
+        selectedKeys.forEach(key => {
+          dayData[key] = { mode: activeMode, items: [] };
+        });
       }
 
       closeModal();
@@ -908,9 +972,7 @@
     }
 
     function clearCurrentDay() {
-      if (activeKey) {
-        delete dayData[activeKey];
-      }
+      selectedKeys.forEach(key => delete dayData[key]);
       closeModal();
       renderCalendar();
     }
@@ -918,42 +980,71 @@
     function closeModal() {
       editModal.classList.remove("open");
       activeKey = null;
+      selectedKeys.clear();
     }
+
+    /* ========================================
+       7. 匯出圖片
+    ======================================== */
+    function downloadImage() {
+      const monthNum = String(Number(monthSelect.value) + 1).padStart(2, "0");
+      const filename = `JC_Nail_Studio_${monthNum}_${yearInput.value}.png`;
+
+      html2canvas(calendarCanvas, {
+        scale: 2,
+        width: 540,
+        height: 960,
+        useCORS: true
+      }).then(canvas => {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      });
+    }
+
+    /* ========================================
+       8. 事件監聽與初始化
+    ======================================== */
+    bgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        stretchImageToInstagramStory(event.target.result, (stretchedDataUrl) => {
+          customBgDataUrl = stretchedDataUrl;
+          calendarCanvas.style.backgroundImage = `url('${customBgDataUrl}')`;
+          calendarCanvas.classList.add("has-bg");
+          clearBgBtn.style.display = "inline-flex";
+        });
+      };
+      reader.readAsDataURL(file);
+    });
 
     editModal.addEventListener("click", (e) => {
       if (e.target === editModal) closeModal();
     });
 
-    // 下載時暫時還原 scale(1)，確保在手機上也能精準匯出 1080×1920 px PNG
-    function downloadImage() {
-      const monthNum = String(Number(monthSelect.value) + 1).padStart(2, "0");
-      const filename = `JC_Nail_Studio_${monthNum}_${yearInput.value}.png`;
-
-      const prevTransform = calendarCanvas.style.transform;
-      calendarCanvas.style.transform = "scale(1)";
-
-      html2canvas(calendarCanvas, {
-        scale: 2,
-        width: CANVAS_BASE_WIDTH,
-        height: CANVAS_BASE_HEIGHT,
-        useCORS: true
-      }).then(canvas => {
-        calendarCanvas.style.transform = prevTransform;
-        const link = document.createElement("a");
-        link.download = filename;
-        link.href = canvas.toDataURL("image/png");
-        link.click();
-      }).catch(() => {
-        calendarCanvas.style.transform = prevTransform;
-      });
-    }
-
     yearInput.addEventListener("change", renderCalendar);
     monthSelect.addEventListener("change", renderCalendar);
 
-    // 初始化
+    // 預設顯示下個月
+    const now = new Date();
+    const isDec = now.getMonth() === 11;
+    yearInput.value = isDec ? now.getFullYear() + 1 : now.getFullYear();
+    monthSelect.value = isDec ? 0 : now.getMonth() + 1;
+
+    // 產生 QR Code
+    new QRCode(document.getElementById("qrcode"), {
+      text: "https://pencilnow.app/@jcnailstudio",
+      width: 56,
+      height: 56,
+      colorDark: "#4A4A4A",
+      colorLight: "#FFFFFF",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
     renderCalendar();
-    fitCanvasToScreen();
   </script>
 </body>
 </html>
