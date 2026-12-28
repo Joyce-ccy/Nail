@@ -9,18 +9,17 @@
             --primary: #3a86ff; /* 質感深藍 */
             --bg: #0f1319;      /* 極深藍黑 */
             --card: #1a222d;    /* 深藍灰 */
+            --surface: #131921; /* 輸入框與未選按鈕底色 */
             --text: #e2e8f0;    /* 柔和霧白 */
-            --success: #38b000; /* 亮綠色 */
-            --warning: #ff006e; /* 艷粉紅 */
-            --border: #2c3a4e;   /* 邊框線條 */
-            --disabled: #1b2431; /* 禁用背景 */
-            --disabled-text: #4a5d78; /* 禁用文字 */
+            --muted: #94a3b8;   /* 次要文字 */
+            --border: #2c3a4e;  /* 邊框與分隔線 */
+            --success: #38b000; /* 成功提示 */
+            --warning: #ff006e; /* 警告與清空提示 */
         }
         
         * { box-sizing: border-box; }
         body { font-family: -apple-system, "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 15px; }
         
-        /* 響應式外層總容器 */
         .app-layout {
             max-width: 1100px;
             margin: 0 auto;
@@ -33,37 +32,54 @@
             background: var(--card); 
             padding: 20px; 
             border-radius: 24px; 
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); 
-            padding-bottom: 240px; /* 手機版預留底部浮動列高度 */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); 
+            padding-bottom: 240px;
         }
         
         h2 { text-align: center; color: var(--primary); margin-bottom: 20px; font-weight: 800; }
         section { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
-        h3 { font-size: 15px; color: #94a3b8; margin-bottom: 12px; background: #1e293b; padding: 5px 12px; border-left: 4px solid var(--primary); }
+        h3 { font-size: 15px; color: var(--muted); margin-bottom: 12px; background: var(--surface); padding: 5px 12px; border-left: 4px solid var(--primary); }
         
-        /* 自動適應按鈕格狀排版（款式底價專用） */
+        /* 款式底價格狀排版 */
         .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 10px; transition: opacity 0.2s ease; }
         .grid.disabled { opacity: 0.35; pointer-events: none; }
         
-        .btn-radio { border: 1px solid var(--border); padding: 10px 5px; border-radius: 10px; text-align: center; cursor: pointer; font-size: 13px; background: #131921; color: var(--text); -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; user-select: none; }
-        .btn-radio.active { background: var(--primary); color: #ffffff; border-color: var(--primary); font-weight: bold; }
+        .btn-radio { border: 1px solid var(--border); padding: 10px 5px; border-radius: 10px; text-align: center; cursor: pointer; font-size: 13px; background: var(--surface); color: var(--text); -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; user-select: none; }
+        .btn-radio.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: bold; }
 
-        /* 項目列（計數器與勾選框共用左右對齊排版） */
+        /* 項目列 */
         .item-row { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; padding: 4px 0; min-height: 38px; transition: all 0.2s ease; }
         .item-row.toggle-row { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
         .item-label { font-size: 14px; transition: color 0.2s ease; }
         .controls { display: flex; align-items: center; gap: 5px; }
-        .counter-input { width: 35px; height: 28px; text-align: center; font-weight: bold; border: 1px solid var(--border); border-radius: 5px; color: var(--primary); background: #131921; }
-        button.circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: #1e293b; color: var(--text); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; }
-        button.circle:active { background: #2c3a4e; transform: scale(0.9); }
+        
+        .counter-input { 
+            width: 35px; 
+            height: 28px; 
+            text-align: center; 
+            font-weight: bold; 
+            border: 1px solid var(--border); 
+            border-radius: 5px; 
+            color: var(--primary); 
+            background: var(--surface);
+            -moz-appearance: textfield;
+        }
+        .counter-input::-webkit-outer-spin-button,
+        .counter-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
 
-        /* 右側可勾選框框樣式 */
+        button.circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: var(--border); color: var(--text); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; -webkit-tap-highlight-color: transparent; transition: all 0.2s ease; }
+        button.circle:active { transform: scale(0.9); }
+
+        /* 勾選框樣式 */
         .checkbox-box {
             width: 28px;
             height: 28px;
             border-radius: 7px;
             border: 1.5px solid var(--border);
-            background: #131921;
+            background: var(--surface);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -73,7 +89,7 @@
         .checkbox-box svg {
             width: 17px;
             height: 17px;
-            stroke: #ffffff;
+            stroke: #fff;
             stroke-width: 3;
             fill: none;
             stroke-linecap: round;
@@ -91,31 +107,20 @@
             transform: scale(1);
         }
         .toggle-row.checked .item-label {
-            color: #ffffff;
+            color: #fff;
             font-weight: 600;
         }
         .toggle-row:active .checkbox-box {
             transform: scale(0.9);
         }
         
-        /* 防呆鎖定狀態樣式 */
+        /* 鎖定禁用狀態 */
         .item-row.disabled {
             opacity: 0.35; 
             pointer-events: none; 
         }
-        .item-row.disabled .counter-input,
-        .item-row.disabled .checkbox-box {
-            color: var(--disabled-text);
-            border-color: var(--disabled);
-            background: var(--disabled);
-        }
-        .item-row.disabled button.circle {
-            background: var(--disabled);
-            color: var(--disabled-text);
-            border-color: var(--disabled);
-        }
 
-        /* 手機版預設底部浮動區 */
+        /* 底部浮動明細區 */
         .footer { 
             position: fixed; 
             bottom: 0; 
@@ -124,7 +129,7 @@
             background: rgba(26, 34, 45, 0.96); 
             backdrop-filter: blur(15px); 
             padding: 15px; 
-            box-shadow: 0 -5px 25px rgba(0,0,0,0.6); 
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.5); 
             z-index: 1000; 
             display: flex; 
             flex-direction: column; 
@@ -135,58 +140,40 @@
         
         .total-header { position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 10px; width: 100%; min-height: 32px; }
         .total-box { font-size: 20px; font-weight: 800; color: var(--primary); margin: 0; text-align: center; }
-        .reset-btn { position: absolute; right: 0; padding: 6px 14px; background: #2c3a4e; color: #94a3b8; border: none; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
+        .reset-btn { position: absolute; right: 0; padding: 6px 14px; background: var(--border); color: var(--muted); border: none; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
         
-        /* 明細預覽區 */
         #preview-area { 
             font-family: "Courier New", Courier, monospace; 
-            background: #111720; 
+            background: var(--bg); 
             border-radius: 10px; 
             padding: 15px; 
             font-size: 13px; 
-            color: #94a3b8; 
+            color: var(--muted); 
             margin-bottom: 12px; 
             white-space: pre-wrap; 
             height: 125px; 
             overflow-y: auto; 
             border: 1px solid var(--border); 
             width: 100%; 
-            box-sizing: border-box; 
         }
         
-        .copy-btn { width: 100%; padding: 14px; background: var(--primary); color: #ffffff; border: none; border-radius: 15px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
+        .copy-btn { width: 100%; padding: 14px; background: var(--primary); color: #fff; border: none; border-radius: 15px; font-size: 16px; font-weight: bold; cursor: pointer; transition: all 0.2s ease; }
         .copy-btn:active, .reset-btn:active { transform: scale(0.98); }
 
-        /* 滑鼠懸停互動效果 (支援電腦/iPad巧控鍵盤) */
         @media (hover: hover) {
-            .btn-radio:hover { border-color: var(--primary); background: #1e293b; }
+            .btn-radio:hover { border-color: var(--primary); }
             .btn-radio.active:hover { background: var(--primary); }
             .toggle-row:hover .checkbox-box { border-color: var(--primary); }
-            .reset-btn:hover { background: var(--warning); color: #ffffff; }
+            .reset-btn:hover { background: var(--warning); color: #fff; }
             .copy-btn:hover { filter: brightness(1.1); }
             button.circle:hover { border-color: var(--primary); color: var(--primary); }
         }
 
-        /* -------------------------------------------------- */
-        /* 平板（iPad）與電腦版響應式適應 (>= 768px)          */
-        /* -------------------------------------------------- */
+        /* 平板與電腦版響應式適應 */
         @media (min-width: 768px) {
             body { padding: 30px 20px; }
-            
-            .app-layout {
-                display: grid;
-                grid-template-columns: 1fr 380px;
-                gap: 24px;
-                align-items: start;
-            }
-            
-            .container {
-                max-width: 100%;
-                margin: 0;
-                padding-bottom: 20px; /* 電腦/平板版移除手機底部預留空間 */
-            }
-
-            /* 右側明細固定面板 */
+            .app-layout { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+            .container { max-width: 100%; margin: 0; padding-bottom: 20px; }
             .footer {
                 position: sticky;
                 top: 30px;
@@ -196,27 +183,17 @@
                 background: var(--card);
                 border-radius: 24px;
                 border: 1px solid var(--border);
-                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
                 padding: 24px;
                 backdrop-filter: none;
             }
-
             .footer-inner { max-width: 100%; }
-
-            #preview-area {
-                height: 280px; /* 大螢幕下加高明細視野 */
-            }
+            #preview-area { height: 280px; }
         }
 
-        /* 大型電腦螢幕優化 (>= 1024px) */
         @media (min-width: 1024px) {
-            .app-layout {
-                grid-template-columns: 1fr 420px;
-                gap: 30px;
-            }
-            #base-grid {
-                grid-template-columns: repeat(4, 1fr); /* 款式底價呈整齊 4 欄 */
-            }
+            .app-layout { grid-template-columns: 1fr 420px; gap: 30px; }
+            #base-grid { grid-template-columns: repeat(4, 1fr); }
         }
     </style>
 </head>
@@ -275,7 +252,6 @@
     let basePrice = 0, baseName = '';
     let removalIndex = -1, removalPrice = 0, removalName = '', isNoContinue = false;
 
-    // 1. 卸甲項目（組內單選互斥，點擊已勾選項可取消）
     const removalData = [
         { name: '本店卸甲續做 $100', price: 100, isNoContinue: false, isToggle: true },
         { name: '他店卸甲續做 $200', price: 200, isNoContinue: false, isToggle: true },
@@ -283,7 +259,6 @@
         { name: '他店卸甲不續做 $400', price: 400, isNoContinue: true, isToggle: true }
     ];
     
-    // 2. 固定加價項目
     const addonData = [
         { name: '跳色 $50', price: 50, showCount: true, unit: '色' },
         { name: '貓眼 $10', price: 10, showCount: true, unit: '指' },
@@ -293,9 +268,9 @@
         { name: '法式 $70', price: 70, showCount: true, unit: '指' }
     ];
 
-    // 3. 其他加購項目 (isToggle: true 為單選勾選框，isNailArt: true 代表「卸甲不續做」時會同步鎖定)
+    // requiresRemoval: true 代表必須有勾選卸甲項目才能選擇
     const otherData = [
-        { name: '卸延甲一指 $20', price: 20, showCount: true, unit: '指', isNailArt: false },
+        { name: '卸延甲一指 $20', price: 20, showCount: true, unit: '指', isNailArt: false, requiresRemoval: true },
         { name: '裂甲補甲一指 $50', price: 50, showCount: true, unit: '指', isNailArt: false },
         { name: '延甲一指 $80', price: 80, showCount: true, unit: '指', isNailArt: false },
         { name: '貼紙／飾品／轉印 $20', price: 20, showCount: true, unit: '指', isNailArt: true },
@@ -304,7 +279,6 @@
         { name: '遮蓋游離線 $50', price: 50, showCount: false, isNailArt: true, isToggle: true }
     ];
 
-    // 4. 折扣項目
     const discountData = [
         { name: '生日折扣 -$100', price: 100, showCount: false, isToggle: true }
     ];
@@ -313,7 +287,6 @@
     let otherCounts = Array(otherData.length).fill(0);
     let discountCounts = Array(discountData.length).fill(0);
 
-    // 渲染各區塊的 HTML 結構（計數器與可勾選框框統一左右排版）
     function createRows(data, containerId, prefix) {
         const container = document.getElementById(containerId);
         data.forEach((item, index) => {
@@ -335,9 +308,9 @@
                 row.innerHTML = `
                     <span class="item-label">${item.name}</span>
                     <div class="controls">
-                        <button class="circle" onclick="updateCount('${prefix}', ${index}, -1)">-</button>
+                        <button class="circle" type="button" onclick="updateCount('${prefix}', ${index}, -1)">-</button>
                         <input type="number" class="counter-input" id="${prefix}-count-${index}" value="0" min="0" max="${MAX_COUNT}" inputmode="numeric" oninput="manualUpdateCount('${prefix}', ${index}, this)">
-                        <button class="circle" onclick="updateCount('${prefix}', ${index}, 1)">+</button>
+                        <button class="circle" type="button" onclick="updateCount('${prefix}', ${index}, 1)">+</button>
                     </div>`;
             }
 
@@ -345,7 +318,6 @@
         });
     }
 
-    // 切換勾選項目（卸甲項目組內單選互斥；遮蓋游離線、生日折扣獨立勾選）
     function toggleItem(prefix, index) {
         const row = document.getElementById(`${prefix}-row-${index}`);
         if (!row || row.classList.contains('disabled')) return;
@@ -369,7 +341,7 @@
                 isNoContinue = removalData[index].isNoContinue;
             }
 
-            handleNoContinueState();
+            updateDependentStates();
         } else if (prefix === 'other') {
             row.classList.toggle('checked');
             otherCounts[index] = row.classList.contains('checked') ? 1 : 0;
@@ -381,20 +353,25 @@
         calculate();
     }
 
-    // 選擇底色款式
     function setBase(name, price, el) {
         if (isNoContinue) return;
 
-        document.querySelectorAll('#base-grid .btn-radio').forEach(b => b.classList.remove('active'));
-        el.classList.add('active'); 
-        basePrice = price; 
-        baseName = name; 
+        // 如果點擊的是已經選取的按鈕，則取消選取
+        if (el.classList.contains('active')) {
+            el.classList.remove('active');
+            basePrice = 0;
+            baseName = '';
+        } else {
+            document.querySelectorAll('#base-grid .btn-radio').forEach(b => b.classList.remove('active'));
+            el.classList.add('active'); 
+            basePrice = price; 
+            baseName = name; 
+        }
         
         checkConflictAddons();
         calculate();
     }
 
-    // 檢查底價款式與加價項目的衝突關係並連動鎖定
     function checkConflictAddons() {
         addonData.forEach((item, index) => {
             const cleanName = item.name.split(' ')[0];
@@ -413,9 +390,10 @@
         });
     }
 
-    // 處理「卸甲不續做」的介面鎖定連動
-    function handleNoContinueState() {
+    // 統一處理連動鎖定：「卸甲不續做」與「需勾選卸甲項目才解鎖」
+    function updateDependentStates() {
         const baseGrid = document.getElementById('base-grid');
+        const hasRemoval = removalIndex !== -1;
 
         if (isNoContinue) {
             basePrice = 0;
@@ -427,46 +405,48 @@
                 const row = document.getElementById(`addon-row-${idx}`);
                 if (row) row.classList.add('disabled');
             });
-
-            otherData.forEach((item, idx) => {
-                if (item.isNailArt) {
-                    const row = document.getElementById(`other-row-${idx}`);
-                    if (row) row.classList.add('disabled');
-                }
-            });
         } else {
             if (baseGrid) baseGrid.classList.remove('disabled');
             checkConflictAddons();
-            otherData.forEach((item, idx) => {
-                if (item.isNailArt) {
-                    const row = document.getElementById(`other-row-${idx}`);
-                    if (row) row.classList.remove('disabled');
-                }
-            });
         }
+
+        otherData.forEach((item, idx) => {
+            const row = document.getElementById(`other-row-${idx}`);
+            const input = document.getElementById(`other-count-${idx}`);
+            if (!row) return;
+
+            const lockForNoContinue = isNoContinue && item.isNailArt;
+            const lockForNoRemoval = item.requiresRemoval && !hasRemoval;
+
+            if (lockForNoContinue || lockForNoRemoval) {
+                row.classList.add('disabled');
+                if (lockForNoRemoval) {
+                    otherCounts[idx] = 0;
+                    if (input) input.value = 0;
+                }
+            } else {
+                row.classList.remove('disabled');
+            }
+        });
     }
 
-    // 手動輸入數量（限制 0 ~ 10）
     function manualUpdateCount(prefix, index, inputEl) {
         let val = parseInt(inputEl.value, 10);
         if (isNaN(val) || val < 0) val = 0;
         if (val > MAX_COUNT) val = MAX_COUNT;
-        
         inputEl.value = val;
 
-        if (prefix === 'addon') {
-            addonCounts[index] = val;
-        } else if (prefix === 'other') {
-            otherCounts[index] = val;
-        } else if (prefix === 'discount') {
-            discountCounts[index] = val;
-        }
+        if (prefix === 'addon') addonCounts[index] = val;
+        else if (prefix === 'other') otherCounts[index] = val;
+        else if (prefix === 'discount') discountCounts[index] = val;
         
         calculate();
     }
 
-    // 點擊按鈕加減數量（限制 0 ~ 10）
     function updateCount(prefix, index, delta) {
+        const row = document.getElementById(`${prefix}-row-${index}`);
+        if (!row || row.classList.contains('disabled')) return;
+
         if (prefix === 'addon') {
             addonCounts[index] = Math.min(MAX_COUNT, Math.max(0, addonCounts[index] + delta));
             document.getElementById(`${prefix}-count-${index}`).value = addonCounts[index];
@@ -480,7 +460,6 @@
         calculate();
     }
 
-    // 計算半形與全形混合字串的視覺寬度
     function getVisualLength(str) {
         let len = 0;
         for (let i = 0; i < str.length; i++) {
@@ -489,164 +468,111 @@
         return len;
     }
 
-    // 用全形/半形空白補齊字串寬度
     function padToVisualLength(str, targetLen) {
-        let currentLen = getVisualLength(str);
-        let needed = targetLen - currentLen;
+        let needed = targetLen - getVisualLength(str);
         if (needed <= 0) return str;
-
         let padding = '';
-        while (needed >= 2) {
-            padding += '\u3000'; // 全形空白
-            needed -= 2;
-        }
-        if (needed === 1) {
-            padding += ' ';     // 半形空白
-        }
+        while (needed >= 2) { padding += '\u3000'; needed -= 2; }
+        if (needed === 1) { padding += ' '; }
         return str + padding;
     }
 
-    // 計算總價與生成明細預覽
     function calculate() {
         let currentBasePrice = isNoContinue ? 0 : basePrice;
         let total = currentBasePrice;
         
         const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        const dateStr = `${yyyy}/${mm}/${dd}`;
-
-        if (!baseName && !removalName) {
-            document.getElementById('total').innerText = 0;
-            document.getElementById('preview-area').innerText = "尚未選擇項目...";
-            return;
-        }
+        const dateStr = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}`;
 
         let itemsList = [];
         
-        // 1. 款式底價
         if (currentBasePrice > 0) {
             itemsList.push({ label: baseName, price: `$${currentBasePrice}` });
         }
         
-        // 3. 卸甲項目
         if (removalPrice > 0 && removalName) {
-            itemsList.push({
-                label: removalName,
-                price: `$${removalPrice}`
-            });
+            itemsList.push({ label: removalName, price: `$${removalPrice}` });
             total += removalPrice;
         }
         
-        // 2. 固定加價
         addonData.forEach((item, i) => { 
             if (addonCounts[i] > 0) { 
-                const currentPrice = isNoContinue ? 0 : item.price;
-                const itemTotalPrice = currentPrice * addonCounts[i];
-                
+                const itemTotalPrice = (isNoContinue ? 0 : item.price) * addonCounts[i];
                 if (itemTotalPrice > 0) {
                     const cleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${addonCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${cleanName}${countDisplay}`,
-                        price: `$${itemTotalPrice}`
-                    });
+                    const countDisplay = item.showCount ? ` ${addonCounts[i]}${item.unit || '指'}` : '';
+                    itemsList.push({ label: `${cleanName}${countDisplay}`, price: `$${itemTotalPrice}` });
                     total += itemTotalPrice; 
                 }
             } 
         });
         
-        // 4. 其他加購
         otherData.forEach((item, i) => { 
             if (otherCounts[i] > 0) { 
-                const currentPrice = (isNoContinue && item.isNailArt) ? 0 : item.price;
-                const itemTotalPrice = currentPrice * otherCounts[i];
-                
+                const itemTotalPrice = ((isNoContinue && item.isNailArt) ? 0 : item.price) * otherCounts[i];
                 if (itemTotalPrice > 0) {
                     const cleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${otherCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${cleanName}${countDisplay}`,
-                        price: `$${itemTotalPrice}`
-                    });
+                    const countDisplay = item.showCount ? ` ${otherCounts[i]}${item.unit || '指'}` : '';
+                    itemsList.push({ label: `${cleanName}${countDisplay}`, price: `$${itemTotalPrice}` });
                     total += itemTotalPrice; 
                 }
             } 
         });
 
-        // 5. 折扣項目
         discountData.forEach((item, i) => { 
             if (discountCounts[i] > 0) { 
                 const itemTotalPrice = item.price * discountCounts[i];
                 if (itemTotalPrice > 0) {
-                    const discountCleanName = item.name.split(' ')[0];
-                    const unit = item.unit || '指';
-                    const countDisplay = item.showCount ? ` ${discountCounts[i]}${unit}` : '';
-                    itemsList.push({
-                        label: `${discountCleanName}${countDisplay}`,
-                        price: `-$${itemTotalPrice}`
-                    });
+                    const cleanName = item.name.split(' ')[0];
+                    const countDisplay = item.showCount ? ` ${discountCounts[i]}${item.unit || '指'}` : '';
+                    itemsList.push({ label: `${cleanName}${countDisplay}`, price: `-$${itemTotalPrice}` });
                     total -= itemTotalPrice; 
                 }
             } 
         });
 
-        total = Math.max(0, total);
+        if (itemsList.length === 0) {
+            document.getElementById('total').innerText = 0;
+            document.getElementById('preview-area').innerText = "尚未選擇項目...";
+            return;
+        }
 
+        total = Math.max(0, total);
         const totalRow = { label: '總計', price: `$${total}` };
 
         let maxLabelLen = getVisualLength(totalRow.label);
         let maxPriceLen = getVisualLength(totalRow.price);
-        
         itemsList.forEach(item => {
             maxLabelLen = Math.max(maxLabelLen, getVisualLength(item.label));
             maxPriceLen = Math.max(maxPriceLen, getVisualLength(item.price));
         });
         
         const targetLabelLen = maxLabelLen + 2;
-        const expectedTotalWidth = targetLabelLen + maxPriceLen;
-        const dividerLine = "*".repeat(expectedTotalWidth + 3);
+        const dividerLine = "*".repeat(targetLabelLen + maxPriceLen + 3);
 
-        let text = `${dateStr}\n`;
-        text += `美甲施作明細\n`;
-        text += `${dividerLine}\n`;
+        let text = `${dateStr}\n美甲施作明細\n${dividerLine}\n`;
         itemsList.forEach(item => {
-            const paddedLabel = padToVisualLength(item.label, targetLabelLen);
-            const paddedPrice = item.price.padStart(maxPriceLen, ' ');
-            text += `${paddedLabel}${paddedPrice}\n`;
+            text += `${padToVisualLength(item.label, targetLabelLen)}${item.price.padStart(maxPriceLen, ' ')}\n`;
         });
-
-        text += `${dividerLine}\n`;
-        
-        const paddedTotalLabel = padToVisualLength(totalRow.label, targetLabelLen);
-        const paddedTotalPrice = totalRow.price.padStart(maxPriceLen, ' ');
-        text += `${paddedTotalLabel}${paddedTotalPrice}`;
+        text += `${dividerLine}\n${padToVisualLength(totalRow.label, targetLabelLen)}${totalRow.price.padStart(maxPriceLen, ' ')}`;
 
         document.getElementById('total').innerText = total;
         document.getElementById('preview-area').innerText = text;
     }
 
-    // 複製明細
     function copyReceipt() {
         const text = document.getElementById('preview-area').innerText;
         const btn = document.querySelector('.copy-btn');
         
-        if ((!baseName && !removalName) || text === '尚未選擇項目...') { 
-            showButtonFeedback(btn, '⚠️ 請先選擇款式或卸甲！', 'var(--warning)');
+        if (text === '尚未選擇項目...') { 
+            showButtonFeedback(btn, '⚠️ 請先選擇項目！', 'var(--warning)');
             return; 
         }
 
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(text)
-                .then(() => {
-                    showButtonFeedback(btn, '✅ 明細已複製！', 'var(--success)');
-                })
-                .catch(() => {
-                    fallbackCopyText(text, btn);
-                });
+                .then(() => showButtonFeedback(btn, '✅ 明細已複製！', 'var(--success)'))
+                .catch(() => fallbackCopyText(text, btn));
         } else {
             fallbackCopyText(text, btn);
         }
@@ -656,16 +582,7 @@
         const textSpace = document.createElement("textarea");
         textSpace.value = text;
         textSpace.style.position = "fixed";
-        textSpace.style.top = "0";
-        textSpace.style.left = "0";
-        textSpace.style.width = "2em";
-        textSpace.style.height = "2em";
-        textSpace.style.padding = "0";
-        textSpace.style.border = "none";
-        textSpace.style.outline = "none";
-        textSpace.style.boxShadow = "none";
-        textSpace.style.background = "transparent";
-        
+        textSpace.style.opacity = "0";
         document.body.appendChild(textSpace);
         textSpace.focus();
         textSpace.select();
@@ -673,32 +590,23 @@
 
         try {
             const successful = document.execCommand('copy');
-            if (successful) {
-                showButtonFeedback(btn, '✅ 明細已複製！', 'var(--success)');
-            } else {
-                showButtonFeedback(btn, '❌ 複製失敗，請手動複製', 'var(--warning)');
-            }
+            showButtonFeedback(btn, successful ? '✅ 明細已複製！' : '❌ 複製失敗，請手動複製', successful ? 'var(--success)' : 'var(--warning)');
         } catch (err) {
             showButtonFeedback(btn, '❌ 複製失敗，請手動複製', 'var(--warning)');
         }
-
         document.body.removeChild(textSpace);
     }
 
     function showButtonFeedback(btn, message, color) {
         const originalText = btn.innerText;
-        const originalBg = 'var(--primary)';
         btn.innerText = message;
         btn.style.backgroundColor = color;
-        btn.style.color = '#fff';
         setTimeout(() => {
             btn.innerText = originalText;
-            btn.style.backgroundColor = originalBg;
-            btn.style.color = '#ffffff';
+            btn.style.backgroundColor = 'var(--primary)';
         }, 2000);
     }
 
-    // 一鍵清空重置
     function resetCalculator() {
         basePrice = 0;
         baseName = '';
@@ -708,9 +616,6 @@
         isNoContinue = false;
 
         document.querySelectorAll('.btn-radio').forEach(b => b.classList.remove('active', 'disabled'));
-        const baseGrid = document.getElementById('base-grid');
-        if (baseGrid) baseGrid.classList.remove('disabled');
-        
         addonCounts.fill(0);
         otherCounts.fill(0);
         discountCounts.fill(0);
@@ -718,15 +623,16 @@
         document.querySelectorAll('.counter-input').forEach(input => input.value = 0);
         document.querySelectorAll('.item-row').forEach(row => row.classList.remove('disabled', 'checked'));
         
+        updateDependentStates();
         calculate();
     }
 
-    // 初始化頁面
+    // 初始化頁面並套用初始鎖定狀態
     createRows(addonData, 'addons', 'addon');
     createRows(removalData, 'removal-addons', 'removal');
     createRows(otherData, 'other-addons', 'other');
     createRows(discountData, 'discounts', 'discount');
+    updateDependentStates();
 </script>
 </body>
 </html>
-
