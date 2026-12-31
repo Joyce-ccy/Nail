@@ -296,6 +296,18 @@
     .day-cell.multiselect-cursor {
       cursor: pointer;
     }
+    mainLastClickedDay
+    .day-cell {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .day-cell.pressing {
+      transform: scale(0.96);
+      background-color: #E3EAF0;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
 
     .day-number {
       font-family: 'Courgette', cursive;
@@ -1453,7 +1465,7 @@
     </div>
     
 
-    <div class="hint">點一下「日期數字」設定時段 / Closed；按住 Ctrl / Shift 即可開啟多選模式批次選取；點一下格子內的「時段」即可加上或取消刪除線</div>
+    <div class="hint">點一下「日期數字」設定時段 / Closed；電腦按住 Ctrl / Shift、手機「長按日期格」即可開啟多選模式；點一下「時段」即可加上或取消刪除線</div>
   </div>
 
   <!-- 月曆自適應外層 -->
@@ -1775,6 +1787,8 @@
     let mainMultiSelectMode = false;
     let mainSelectedDays = new Set();
     let mainLastClickedDay = null;
+    let mainLongPressTimer = null;
+    let mainLongPressTriggered = false;
 
     // 匯入與預覽狀態
     let lastImportSnapshot = null;
@@ -2129,10 +2143,39 @@
         if (mainSelectedDays.has(day)) cell.classList.add("selected");
         if (mainMultiSelectMode) cell.classList.add("multiselect-cursor");
         cell.onclick = (e) => {
+          if (mainLongPressTriggered) {
+            mainLongPressTriggered = false;
+            return;
+          }
           if (mainMultiSelectMode || e.ctrlKey || e.metaKey || e.shiftKey) {
             handleMainDayClick(year, month, day, e);
           }
         };
+
+        // 手機版：長按日期格 0.45 秒開啟多選模式並選取該日
+        const startLongPress = () => {
+          if (mainMultiSelectMode) return;
+          mainLongPressTriggered = false;
+          cell.classList.add("pressing");
+          clearTimeout(mainLongPressTimer);
+          mainLongPressTimer = setTimeout(() => {
+            mainLongPressTriggered = true;
+            mainMultiSelectMode = true;
+            mainSelectedDays.add(day);
+            mainLastClickedDay = day;
+            cell.classList.remove("pressing");
+            if (navigator.vibrate) navigator.vibrate(25); // 支援震動回饋的手機會有輕微震動
+            renderCalendar();
+          }, 450);
+        };
+        const cancelLongPress = () => {
+          clearTimeout(mainLongPressTimer);
+          cell.classList.remove("pressing");
+        };
+        cell.addEventListener("touchstart", startLongPress, { passive: true });
+        cell.addEventListener("touchmove", cancelLongPress, { passive: true });
+        cell.addEventListener("touchend", cancelLongPress);
+        cell.addEventListener("touchcancel", cancelLongPress);
 
         const num = document.createElement("div");
         num.className = "day-number";
@@ -2140,6 +2183,10 @@
         num.title = "點一下設定時段 / Closed";
         num.onclick = (e) => {
           e.stopPropagation();
+          if (mainLongPressTriggered) {
+            mainLongPressTriggered = false;
+            return;
+          }
           handleMainDayClick(year, month, day, e);
         };
 
