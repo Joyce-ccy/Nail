@@ -1,0 +1,4371 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JC Nail Studio 預約月曆生成器</title>
+
+  <!-- Google Fonts: Courgette (英) + Chiron GoRound TC (中) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700&family=Courgette&display=swap" rel="stylesheet">
+
+  <!-- QRCode.js 與 html2canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    /* ========================================
+       1. 全域變數與基礎重置
+    ======================================== */
+    :root {
+      --bg-page: #EAEBEC;
+      --text-main: #4A4A4A;
+      --text-light: #85898b;
+      --text-booked: #9BA1A6;
+      --cell-bg: rgba(255, 255, 255, 0.88);
+      --cell-holiday-bg: rgba(242, 242, 242, 0.88);
+      --chip-holiday-bg: rgba(242, 242, 242, 0.88);
+      --chip-holiday-border: #DAD9D9;
+      --accent-dark: #4A4A4A;
+      --accent-soft: #6C7A89;
+      --accent-info: #4C6B82;
+      --accent-warn: #A67C52;
+      --accent-danger: #B85C5C;
+      --accent-ok: #507860;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 32px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ========================================
+       2. 控制面板與通用元件（流體自適應）
+    ======================================== */
+    .controls {
+      background: #FFFFFF;
+      padding: clamp(10px, 2.8vw, 18px) clamp(12px, 3.5vw, 26px);
+      border-radius: clamp(8px, 2vw, 12px);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.8vw, 12px);
+      margin-bottom: clamp(12px, 2.5vw, 22px);
+      max-width: 720px;
+      width: 100%;
+      font-family: 'Chiron GoRound TC', sans-serif;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: clamp(6px, 1.5vw, 10px);
+      align-items: center;
+      justify-content: center;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(4px, 1.2vw, 6px);
+      font-size: clamp(13px, 2.8vw, 15px);
+    }
+
+    select, input[type="number"], input[type="text"], textarea {
+      padding: clamp(4px, 1.2vw, 7px) clamp(6px, 1.8vw, 10px);
+      border: 1px solid #C7CDD1;
+      border-radius: 6px;
+      font-size: clamp(13px, 2.8vw, 15px);
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      color: var(--text-main);
+      background: #FAFAFA;
+    }
+
+    #yearInput {
+      width: clamp(68px, 16vw, 84px);
+    }
+
+    #monthSelect {
+      max-width: clamp(135px, 36vw, 180px);
+    }
+
+    button, .btn-link, .file-upload-btn {
+      background-color: var(--accent-dark);
+      color: #FFFFFF;
+      border: none;
+      padding: clamp(6px, 1.6vw, 9px) clamp(10px, 2.8vw, 16px);
+      border-radius: 6px;
+      font-size: clamp(12px, 2.6vw, 14px);
+      font-family: 'Chiron GoRound TC', sans-serif;
+      cursor: pointer;
+      transition: opacity 0.2s, background-color 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    button:hover, .btn-link:hover, .file-upload-btn:hover {
+      opacity: 0.88;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-link-secondary, .btn-outline {
+      background-color: #7D858A;
+    }
+
+    .btn-import {
+      background-color: var(--accent-info);
+    }
+
+    .btn-secondary {
+      background: #E2E6E9;
+      color: var(--text-main);
+    }
+
+    .btn-clear-bg {
+      background-color: #E2E6E9;
+      color: var(--text-main);      
+    }
+
+    .btn-undo {
+      background-color: #F4EFEA;
+      color: var(--accent-warn);
+      border: 1px solid #DFD2C4;
+    }
+
+    #bgFileInput, #scheduleFileInput {
+      display: none;
+    }
+
+    .hint {
+      width: 100%;
+      text-align: center;
+      font-size: clamp(11px, 2.3vw, 13px);
+      color: #767C80;
+      line-height: 1.45;
+    }
+
+    /* ========================================
+       3. 月曆畫布與自適應外層
+    ======================================== */
+    .canvas-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: hidden;
+    }
+
+    /* 固定 540×960 供精準匯出，小螢幕由 JS 等比例 transform 縮放 */
+    #calendar-canvas {
+      width: 540px;
+      height: 960px;
+      flex-shrink: 0;
+      transform-origin: top center;
+      background-color: #F2F3F4;
+      background-image: linear-gradient(
+        125deg,
+        rgba(255,255,255,0.95) 0%,
+        rgba(235,235,235,0.75) 25%,
+        rgba(255,255,255,0.9) 50%,
+        rgba(228,229,230,0.7) 75%,
+        rgba(248,248,248,0.95) 100%
+      );
+      background-size: 100% 100%;
+      background-position: center;
+      background-repeat: no-repeat;
+      padding: 64px 24px 38px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08);
+      color: var(--text-main);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    #calendar-canvas.has-bg::before {
+      content: "";
+      position: absolute;
+      inset: 30px 10px;
+      background-color: rgba(255, 255, 255, 0.6);
+      border-radius: 16px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .header {
+      text-align: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .month-en {
+      font-family: 'Courgette', cursive;
+      font-size: 95px;
+      font-weight: 400;
+      color: var(--text-main);
+      line-height: 1.05;
+      opacity: 0.8;
+    }
+
+    .calendar-body {
+      position: absolute;
+      inset: 0;
+      padding: 220px 24px 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .weekdays, .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .weekdays {
+      margin-bottom: 8px;
+      text-align: center;
+      font-family: 'Courgette', cursive;
+      font-size: 16px;
+      color: var(--text-main);
+    }
+
+    .days-grid {
+      pointer-events: auto;
+    }
+
+    .day-cell {
+      background-color: var(--cell-bg);
+      border-radius: 8px;
+      min-height: 92px;
+      padding: 5px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
+    }
+
+    .day-cell.holiday {
+      background-color: var(--cell-holiday-bg);
+    }
+
+    .day-cell.empty {
+      background-color: transparent;
+      box-shadow: none;
+    }
+
+    .main-multiselect-bar-wrap {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .day-cell.selected {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: -2px;
+      background-color: #EEF3F7;
+      box-shadow: 0 0 0 2px rgba(74, 74, 74, 0.18);
+    }
+
+    .day-cell.multiselect-cursor {
+      cursor: pointer;
+    }
+
+    .day-number {
+      font-family: 'Courgette', cursive;
+      font-size: 14px;
+      color: var(--text-main);
+      line-height: 1;
+      cursor: pointer;
+      align-self: flex-start;
+      padding: 2px 3px;
+      border-radius: 4px;
+      transition: background-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .day-number:hover {
+      background-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .day-content {
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      font-size: 13px;
+      line-height: 1.25;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+      padding: 2px 0;
+    }
+
+    .time-row {
+      width: 100%;
+      min-height: 1.35em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .time-item {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 3px;
+      transition: background-color 0.15s, color 0.15s;
+      user-select: none;
+      color: var(--text-main);
+    }
+
+    .time-item:hover {
+      background-color: rgba(0, 0, 0, 0.05);
+    }
+
+    .time-item.booked {
+      text-decoration: line-through;
+      text-decoration-thickness: 1.3px;
+      color: var(--text-booked);
+    }
+
+    .off-label {
+      font-family: 'Courgette', cursive;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.2px;
+      color: var(--text-booked);
+    }
+
+    .footer {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      position: relative;
+      z-index: 2;
+    }
+
+    .footer-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+    }
+
+    .qr-wrapper {
+      background: #FFFFFF;
+      padding: 4px;
+      border: 1px solid var(--text-main);
+      border-radius: 6px;
+    }
+
+    #qrcode img {
+      display: block;
+    }
+
+    .footer-handle {
+      font-family: 'Courgette', cursive;
+      font-size: 14px;
+      color: var(--text-main);
+      line-height: 1.3;
+      transform: translateY(6px);
+    }
+
+    /* ========================================
+       4. 編輯彈跳視窗（原功能）
+    ======================================== */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      padding: 16px;
+      background: rgba(50, 54, 58, 0.48);
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    #importSourceModal {
+      z-index: 1100;
+    }
+
+    #importPreviewModal {
+      z-index: 1200;
+    }
+
+    #previewDayEditorModal {
+      z-index: 1300;
+    }
+
+    .modal {
+      background: #FFFFFF;
+      width: 100%;
+      max-width: 360px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+      color: var(--text-main);
+      font-family: 'Chiron GoRound TC', sans-serif;
+    }
+
+    .modal-title {
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      font-size: 22px;
+      font-weight: 400;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #E5E8EA;
+      padding-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .date-selector-wrap {
+      margin-bottom: 14px;
+    }
+
+    .date-selector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #767C80;
+      margin-bottom: 6px;
+    }
+
+    .date-selector-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .text-btn {
+      background: transparent;
+      color: var(--text-main);
+      padding: 2px 4px;
+      font-size: 12px;
+      text-decoration: underline;
+    }
+
+    .text-btn:hover {
+      background: rgba(0, 0, 0, 0.05);
+      opacity: 1;
+    }
+
+    .multi-date-weekdays, .multi-date-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .multi-date-weekdays {
+      text-align: center;
+      font-family: 'Courgette', cursive;
+      font-size: 12px;
+      color: #767C80;
+      margin-bottom: 4px;
+      padding: 0 6px;
+    }
+
+    .multi-date-grid {
+      padding: 6px;
+      background: #F7F8F9;
+      border: 1px solid #DDE1E4;
+      border-radius: 8px;
+    }
+
+    .date-chip {
+      text-align: center;
+      padding: 5px 0;
+      font-family: 'Courgette', cursive;
+      font-size: 13px;
+      border-radius: 5px;
+      border: 1px solid #D1D6DA;
+      background: #FFFFFF;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s;
+    }
+
+    .date-chip:hover {
+      background: #ECEFF1;
+    }
+
+    .date-chip.holiday {
+      background-color: var(--chip-holiday-bg);
+      border-color: var(--chip-holiday-border);
+    }
+
+    .date-chip.selected, .date-chip.holiday.selected {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border-color: var(--accent-dark);
+    }
+
+    .date-chip.empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .mode-buttons, .time-options {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .mode-buttons {
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      background: #F1F3F4;
+      color: var(--text-main);
+      border: 1px solid #D1D6DA;
+      padding: 8px 4px;
+      font-size: 15px;
+      border-radius: 6px;
+    }
+
+    .mode-btn.active {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border-color: var(--accent-dark);
+    }
+
+    .time-options {
+      margin-bottom: 12px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .time-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-family: 'Courgette', 'Chiron GoRound TC', cursive;
+      font-size: 17px;
+      background: #F7F8F9;
+      padding: 4px 8px 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #DDE1E4;
+      cursor: pointer;
+    }
+
+    .time-chip-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .delete-slot-btn {
+      background: transparent;
+      color: #9BA1A6;
+      padding: 0 4px;
+      font-size: 16px;
+      font-family: sans-serif;
+      line-height: 1;
+      border-radius: 4px;
+    }
+
+    .delete-slot-btn:hover {
+      color: #C95B5B;
+      background-color: rgba(201, 91, 91, 0.1);
+      opacity: 1;
+    }
+
+    .custom-note {
+      width: 100%;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    .custom-hint {
+      font-size: 12px;
+      color: #767C80;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ========================================
+       5. 匯入時刻表來源視窗
+    ======================================== */
+    .modal-import-source {
+      max-width: 500px;
+    }
+
+    .import-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+      background: #F1F3F4;
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .import-tab {
+      background: transparent;
+      color: #6B7278;
+      border-radius: 6px;
+      padding: 8px 6px;
+      font-size: 13px;
+    }
+
+    .import-tab.active {
+      background: #FFFFFF;
+      color: var(--text-main);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      font-weight: 700;
+    }
+
+    .dropzone {
+      border: 2px dashed #C7CDD1;
+      background: #F8F9FA;
+      border-radius: 12px;
+      padding: 26px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background-color 0.2s;
+      margin-bottom: 12px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-info);
+      background: #EFF4F8;
+    }
+
+    .dropzone-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+      line-height: 1;
+    }
+
+    .dropzone-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .dropzone-desc {
+      font-size: 12px;
+      color: #767C80;
+      line-height: 1.5;
+    }
+
+    .import-options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: #F7F8F9;
+      border-radius: 8px;
+      border: 1px solid #E3E7EA;
+      font-size: 13px;
+    }
+
+    .import-paste-area {
+      width: 100%;
+      min-height: 150px;
+      resize: vertical;
+      font-family: 'Chiron GoRound TC', monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 6px;
+    }
+
+    .parse-progress-wrap {
+      display: none;
+      background: #F4F7FA;
+      border: 1px solid #D3DFE9;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .parse-progress-wrap.active {
+      display: block;
+    }
+
+    .parse-progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--accent-info);
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-track {
+      height: 8px;
+      background: #DCE5EE;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-info);
+      transition: width 0.2s ease;
+    }
+
+    .source-note-box {
+      font-size: 12px;
+      color: #6B7278;
+      background: #FAFAFA;
+      border-left: 3px solid #C7CDD1;
+      padding: 8px 10px;
+      border-radius: 0 6px 6px 0;
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    /* ========================================
+       6. 月曆樣式回填前預覽確認視窗
+    ======================================== */
+    .modal-preview {
+      max-width: 980px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .preview-badge {
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #EDF3F7;
+      color: var(--accent-info);
+      border: 1px solid #D1DFEA;
+      font-weight: 500;
+    }
+
+    .preview-badge.exact {
+      background: #EDF5EF;
+      color: var(--accent-ok);
+      border-color: #C9DFD0;
+    }
+
+    .preview-badge.ocr {
+      background: #FBF4EB;
+      color: var(--accent-warn);
+      border-color: #E8D5BE;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #F7F8F9;
+      border: 1px solid #E3E7EA;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    .preview-toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preview-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .stat-pill {
+      background: #FFFFFF;
+      border: 1px solid #DDE1E4;
+      border-radius: 999px;
+      padding: 3px 10px;
+      color: var(--text-main);
+    }
+
+    .stat-pill strong {
+      font-weight: 700;
+    }
+
+    .preview-workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .preview-workspace.with-image {
+      grid-template-columns: minmax(220px, 280px) 1fr;
+    }
+
+    .preview-image-panel {
+      display: none;
+      background: #F4F5F6;
+      border: 1px solid #DDE1E4;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .preview-workspace.with-image .preview-image-panel {
+      display: block;
+    }
+
+    .preview-image-panel img {
+      max-width: 100%;
+      max-height: 520px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      display: block;
+      margin: 0 auto 6px;
+    }
+
+    .preview-image-caption {
+      font-size: 11px;
+      color: #767C80;
+    }
+
+    .preview-cal-scroll {
+      overflow-x: auto;
+      background: #EAEBEC;
+      border: 1px solid #DDE1E4;
+      border-radius: 12px;
+      padding: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .preview-cal-inner {
+      min-width: 500px;
+    }
+
+    .preview-cal-header {
+      text-align: center;
+      font-family: 'Courgette', cursive;
+      font-size: 28px;
+      line-height: 1.1;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      opacity: 0.85;
+    }
+
+    .preview-weekdays, .preview-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .preview-weekdays {
+      text-align: center;
+      font-family: 'Courgette', cursive;
+      font-size: 13px;
+      color: #6E7478;
+      margin-bottom: 5px;
+    }
+
+    .preview-day-cell {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 8px;
+      min-height: 88px;
+      padding: 5px 4px 6px;
+      display: flex;
+      flex-direction: column;
+      border: 1.5px solid #E2E5E7;
+      position: relative;
+      transition: border-color 0.15s, background-color 0.15s, opacity 0.15s;
+      cursor: pointer;
+    }
+
+    .preview-day-cell:hover {
+      border-color: var(--accent-info);
+    }
+
+    .preview-day-cell.holiday {
+      background: rgba(242, 242, 242, 0.95);
+    }
+
+    .preview-day-cell.empty {
+      background: transparent;
+      border-color: transparent;
+      pointer-events: none;
+    }
+
+    .preview-day-cell.status-new {
+      border-color: #7FA5B8;
+      box-shadow: inset 0 0 0 1px rgba(127, 165, 184, 0.25);
+    }
+
+    .preview-day-cell.status-changed {
+      border-color: #C79A6B;
+      box-shadow: inset 0 0 0 1px rgba(199, 154, 107, 0.25);
+    }   
+
+    .preview-day-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+      gap: 2px;
+    }
+
+    .preview-day-num {
+      font-family: 'Courgette', cursive;
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1;
+      padding: 1px 3px;
+      border-radius: 4px;
+    }
+
+    .preview-status-tag {
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.1;
+      font-weight: 500;
+    }
+
+    .preview-status-tag.new {
+      background: #E4F0F6;
+      color: var(--accent-info);
+    }
+
+    .preview-status-tag.changed {
+      background: #F8EDE1;
+      color: var(--accent-warn);
+    }
+
+    .preview-day-content {
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+      font-size: 12px;
+      line-height: 1.2;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 2px;
+      padding: 1px 0;
+    }
+
+    .preview-time-row {
+      width: 100%;
+      min-height: 1.3em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .preview-time-item {
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 0 3px;
+      color: var(--text-main);
+      user-select: none;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .preview-time-item:hover {
+      background: rgba(76, 107, 130, 0.14);
+    }
+
+    .preview-time-item.booked {
+      text-decoration: line-through;
+      text-decoration-thickness: 1.3px;
+      color: var(--text-booked);
+    }
+
+    .preview-off-label {
+      font-family: 'Courgette', cursive;
+      font-size: 12px;
+      color: var(--text-booked);
+    }
+
+    .preview-empty-hint {
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 10px;
+      color: #BCC2C7;
+    }
+
+    .preview-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+      color: #6E7478;
+      align-items: center;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .legend-dot.new {
+      border: 1.5px solid #7FA5B8;
+      background: #E4F0F6;
+    }
+
+    .legend-dot.changed {
+      border: 1.5px solid #C79A6B;
+      background: #F8EDE1;
+    }
+
+    /* ========================================
+       預覽畫面：批次多選模式按鈕與工具列
+    ======================================== */
+    .btn-multiselect-toggle {
+      background: #FFFFFF;
+      color: var(--text-main);
+      border: 1px solid #C7CDD1;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .btn-multiselect-toggle:hover {
+      background: #F2F4F6;
+      opacity: 1;
+    }
+
+    .btn-multiselect-toggle.active {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border-color: var(--accent-dark);
+    }
+
+    .preview-batch-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #F4F7FA;
+      border: 1px solid #D3DFE9;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+    }
+
+    .preview-batch-bar.open {
+      display: flex;
+    }
+
+    .preview-batch-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .preview-batch-count {
+      color: var(--text-main);
+      font-weight: 700;
+      margin-right: 2px;
+    }
+
+    .preview-batch-link {
+      background: transparent;
+      color: var(--text-main);
+      border: none;
+      padding: 2px 3px;
+      font-size: 13px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+
+    .preview-batch-link:hover {
+      color: var(--accent-info);
+      opacity: 1;
+    }
+
+    .preview-batch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-batch-primary {
+      background: var(--accent-dark);
+      color: #FFFFFF;
+      border: 1px solid var(--accent-dark);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .btn-batch-outline {
+      background: #FFFFFF;
+      color: var(--text-main);
+      border: 1px solid #C7CDD1;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+    }
+
+    .btn-batch-outline:hover:not(:disabled) {
+      background: #EEF2F5;
+      border-color: #AEB8BF;
+      opacity: 1;
+    }
+
+    .btn-batch-primary:disabled,
+    .btn-batch-outline:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    /* 預覽格線：被多選選取時的樣式 */
+    .preview-day-cell.selected {
+      border-color: var(--accent-dark);
+      background: #EEF3F7;
+      box-shadow: 0 0 0 2px rgba(74, 74, 74, 0.25);
+    }
+
+    .preview-warnings {
+      display: none;
+      background: #FDF8F1;
+      border: 1px solid #EAD8C1;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: #7D5D3B;
+    }
+
+    .preview-warnings.active {
+      display: block;
+    }
+
+    .preview-warnings summary {
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .preview-warnings pre {
+      margin-top: 6px;
+      max-height: 110px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: monospace;
+      font-size: 11px;
+      color: #5C4630;
+      background: rgba(255, 255, 255, 0.7);
+      padding: 6px;
+      border-radius: 6px;
+    }
+
+    .preview-apply-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      align-items: center;
+      padding: 10px 12px;
+      background: #F7F8F9;
+      border: 1px solid #E3E7EA;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .preview-apply-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .preview-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .preview-footer-tip {
+      font-size: 12px;
+      color: #767C80;
+    }
+
+    /* 預覽單日微調小視窗 */
+    .preview-day-editor {
+      max-width: 390px;
+    }
+
+    .preview-compare-note {
+      font-size: 12px;
+      color: #6B7278;
+      background: #F5F7F8;
+      border: 1px solid #E1E5E8;
+      border-radius: 6px;
+      padding: 6px 9px;
+      margin-bottom: 12px;
+      line-height: 1.45;
+    }
+
+    .preview-slot-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+
+    .preview-slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #F7F8F9;
+      border: 1px solid #DDE1E4;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 14px;
+    }
+
+    .preview-slot-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-family: 'Courgette', 'Chiron GoRound TC', sans-serif;
+    }
+
+    .preview-slot-row .booked-toggle {
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 12px;
+      color: #6E7478;
+    }
+
+    .mode-buttons-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(58, 62, 66, 0.94);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-family: 'Chiron GoRound TC', sans-serif;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ========================================
+       7. 極小螢幕 RWD 調整
+    ======================================== */
+    @media (max-width: 760px) {
+      .preview-workspace.with-image {
+        grid-template-columns: 1fr;
+      }
+
+      .preview-image-panel img {
+        max-height: 260px;
+      }
+    }
+
+    .controls-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(6px, 1.5vw, 10px);
+      width: 100%;
+    }
+
+    .controls-actions > button,
+    .controls-actions > .btn-link,
+    .controls-actions > .file-upload-btn {
+      width: 100%;
+      height: 40px;
+      padding: 0 8px;
+      margin: 0;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 12px 8px 24px;
+      }
+
+      .controls-actions {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .modal {
+        padding: 16px;
+      }
+
+      .modal-preview {
+        padding: 14px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 操作控制列 -->
+  <div class="controls">
+    <div class="controls-row">
+      <div class="control-group">
+        <label for="yearInput">年份：</label>
+        <input type="number" id="yearInput" min="2024" max="2035" />
+      </div>
+      <div class="control-group">
+        <label for="monthSelect">月份：</label>
+        <select id="monthSelect">
+          <option value="0">January (1月)</option>
+          <option value="1">February (2月)</option>
+          <option value="2">March (3月)</option>
+          <option value="3">April (4月)</option>
+          <option value="4">May (5月)</option>
+          <option value="5">June (6月)</option>
+          <option value="6">July (7月)</option>
+          <option value="7">August (8月)</option>
+          <option value="8">September (9月)</option>
+          <option value="9">October (10月)</option>
+          <option value="10">November (11月)</option>
+          <option value="11">December (12月)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="controls-row controls-actions">
+      <button type="button" onclick="downloadImage()">下載圖檔（1080×1920）</button>
+      <a href="calculate.html" class="btn-link btn-link-secondary">計算機</a>
+      <button type="button" class="btn-import" onclick="openImportSourceModal()">匯入時刻表回填</button>
+      <label for="bgFileInput" class="file-upload-btn btn-outline">更換背景圖片</label>
+      <input type="file" id="bgFileInput" accept="image/*" />
+      <button type="button" id="undoImportBtn" class="btn-undo" onclick="undoLastImport()" disabled>復原上次匯入</button>
+      <button type="button" id="clearBgBtn" class="btn-clear-bg" onclick="clearBackgroundImage()" disabled>恢復預設背景</button>
+    </div>
+    <div class="preview-batch-bar" id="mainBatchBar">
+      <div class="preview-batch-left">
+        <span class="preview-batch-count" id="mainBatchCount">已選 0 天</span>
+        <button type="button" class="preview-batch-link" onclick="selectMainDays('all')">全選</button>
+        <button type="button" class="preview-batch-link" onclick="selectMainDays('holiday')">選假日</button>
+        <button type="button" class="preview-batch-link" onclick="selectMainDays('weekday')">選平日</button>
+        <button type="button" class="preview-batch-link" onclick="selectMainDays('empty')">選空格</button>
+        <button type="button" class="preview-batch-link" onclick="selectMainDays('none')">取消選取</button>
+      </div>
+      <div class="preview-batch-actions">
+        <button type="button" class="btn-batch-primary" id="mainBatchEditBtn" onclick="openBatchMainEditor()" disabled>批次設定時段…</button>
+        <button type="button" class="btn-batch-outline" id="mainBatchOffBtn" onclick="applyBatchMainAction('off')" disabled>設為 Closed</button>
+        <button type="button" class="btn-batch-outline" id="mainBatchClearBtn" onclick="applyBatchMainAction('empty')" disabled>清空</button>
+        <button type="button" class="btn-multiselect-toggle" id="mainMultiSelectBtn" onclick="toggleMainMultiSelectMode()">
+          ☑ 結束多選模式
+        </button>
+      </div>
+    </div>
+    
+
+    <div class="hint">點一下「日期數字」設定時段 / Closed；按住 Ctrl / Shift 即可開啟多選模式批次選取；點一下格子內的「時段」即可加上或取消刪除線</div>
+  </div>
+
+  <!-- 月曆自適應外層 -->
+  <div class="canvas-stage" id="canvasStage">
+    <!-- 月曆主體 (IG 限動 9:16 比例) -->
+    <div id="calendar-canvas">
+      <div class="header">
+        <div class="month-en" id="displayMonth">January</div>
+      </div>
+
+      <div class="calendar-body">
+        <div class="weekdays">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <div class="days-grid" id="daysGrid"></div>
+      </div>
+
+      <div class="footer">
+        <div class="footer-bottom">
+          <div class="qr-wrapper">
+            <div id="qrcode"></div>
+          </div>
+          <div class="footer-handle">Scan to Book<br>@914.jc_nailstudio</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 狀態編輯視窗（原功能） -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <div class="modal-title" id="modalTitle">設定日期狀態</div>
+      
+      <div class="mode-buttons">
+        <button type="button" class="mode-btn" data-mode="open" onclick="setModalMode('open')">常用時段</button>
+        <button type="button" class="mode-btn" data-mode="off" onclick="setModalMode('off')">Closed</button>
+      </div>
+
+      <div id="timeSection">
+        <div class="time-options" id="timeOptions"></div>
+        <input type="text" id="customNoteInput" class="custom-note" placeholder="新增其他時段（例如：11:00, 15:30）" />
+        <div class="custom-hint">可同時輸入多個時段，用逗號、頓號或空白隔開；新增後會同步到其他日期的可選清單，並可點「×」刪除。</div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="clearCurrentDay()">清除</button>
+        <button type="button" class="btn-secondary" onclick="closeModal()">取消</button>
+        <button type="button" onclick="saveCurrentDay()">確定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 匯入時刻表來源視窗 -->
+  <div class="modal-backdrop" id="importSourceModal">
+    <div class="modal modal-import-source">
+      <div class="modal-title">
+        <span>匯入時刻表自動回填</span>
+      </div>
+
+      <div class="import-tabs">
+        <button type="button" class="import-tab active" data-tab="file" onclick="switchImportTab('file')">上傳檔案 / 圖片</button>
+        <button type="button" class="import-tab" data-tab="paste" onclick="switchImportTab('paste')">貼上文字時刻表</button>
+      </div>
+
+      <div class="import-options-row">
+        <span>預設目標月份：</span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="number" id="importYearInput" min="2020" max="2040" style="width:78px;" />
+          <select id="importMonthSelect">
+            <option value="0">1月 (Jan)</option>
+            <option value="1">2月 (Feb)</option>
+            <option value="2">3月 (Mar)</option>
+            <option value="3">4月 (Apr)</option>
+            <option value="4">5月 (May)</option>
+            <option value="5">6月 (Jun)</option>
+            <option value="6">7月 (Jul)</option>
+            <option value="7">8月 (Aug)</option>
+            <option value="8">9月 (Sep)</option>
+            <option value="9">10月 (Oct)</option>
+            <option value="10">11月 (Nov)</option>
+            <option value="11">12月 (Dec)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="importFileTab">
+        <div class="dropzone" id="scheduleDropzone" onclick="document.getElementById('scheduleFileInput').click()">
+          <div class="dropzone-icon">📅</div>
+          <div class="dropzone-title">點擊選擇檔案，或將時刻表拖曳至此</div>
+          <div class="dropzone-desc">
+            支援：圖片（PNG / JPG / WEBP）、Excel / CSV（.xlsx / .csv / .tsv）<br />
+            純文字（.txt）、日曆檔（.ics）、JSON 備份檔
+          </div>
+        </div>
+        <input type="file" id="scheduleFileInput" accept="image/*,.csv,.tsv,.txt,.json,.ics,.xlsx,.xls" />
+
+        <div class="source-note-box">
+          <strong>精準回填小提醒：</strong><br />
+          • 本生成器新版下載的 PNG 圖檔已自動內嵌原始時段資訊，重新上傳可 <strong>100% 精準零誤差還原</strong>。<br />
+          • 若上傳截圖、舊版圖片或其他樣式的時刻表，會透過瀏覽器端 OCR 自動辨識日期、時段與刪除線狀態，並先進入<strong>月曆樣式預覽視窗</strong>讓您核對微調。
+        </div>
+      </div>
+
+      <div id="importPasteTab" style="display:none;">
+        <textarea id="importPasteInput" class="import-paste-area" placeholder="直接貼上時刻表文字，例如：&#10;2027/01&#10;1/5 10:00 13:00 已約 19:00&#10;1/6 公休&#10;1月7日 09:00, ~~13:30~~, 18:00&#10;8號 10:00(滿) 14:00"></textarea>
+        <div class="custom-hint">支援格式：YYYY-MM-DD、M/D、M月D日、D號；支援標記「Closed / 公休 / 休」與「已約 / 滿 / ~~時段~~」。</div>
+      </div>
+
+      <div class="parse-progress-wrap" id="parseProgressWrap">
+        <div class="parse-progress-header">
+          <span id="parseProgressLabel">正在解析時刻表…</span>
+          <span id="parseProgressPct">0%</span>
+        </div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="parseProgressFill"></div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closeImportSourceModal()">取消</button>
+        <button type="button" id="parsePasteBtn" style="display:none;" onclick="parsePastedSchedule()">解析並預覽</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 月曆樣式回填前預覽確認視窗 -->
+  <div class="modal-backdrop" id="importPreviewModal">
+    <div class="modal modal-preview">
+      <div class="modal-title">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span>回填前預覽確認</span>
+          <span class="preview-badge" id="previewSourceBadge">來源辨識</span>
+        </div>
+        <button type="button" class="btn-secondary" style="font-size:12px; padding:5px 10px;" onclick="closeImportPreviewModal()">✕ 關閉</button>
+      </div>
+
+      <div class="preview-toolbar">
+        <div class="preview-toolbar-group">
+          <label style="display:inline-flex; align-items:center; gap:4px;">
+            目標：
+            <input type="number" id="previewYearInput" min="2020" max="2040" style="width:74px;" onchange="changePreviewYearMonth()" />
+          </label>
+          <select id="previewMonthSelect" onchange="changePreviewYearMonth()">
+            <option value="0">January (1月)</option>
+            <option value="1">February (2月)</option>
+            <option value="2">March (3月)</option>
+            <option value="3">April (4月)</option>
+            <option value="4">May (5月)</option>
+            <option value="5">June (6月)</option>
+            <option value="6">July (7月)</option>
+            <option value="7">August (8月)</option>
+            <option value="8">September (9月)</option>
+            <option value="9">October (10月)</option>
+            <option value="10">November (11月)</option>
+            <option value="11">December (12月)</option>
+          </select>
+          <button type="button" class="btn-secondary" id="toggleOrigImgBtn" style="display:none; font-size:12px; padding:5px 10px;" onclick="togglePreviewImagePanel()">查看原圖對照</button>
+          <button type="button" class="btn-secondary" id="reparseOcrBtn" style="display:none; font-size:12px; padding:5px 10px;" onclick="reparseWithAlternativeMode()">切換 OCR 模式重掃</button>
+        </div>
+
+        <div class="preview-stats" id="previewStats"></div>
+      </div>
+
+      <div class="preview-legend">
+        <span><i class="legend-dot new"></i>新增日期</span>
+        <span><i class="legend-dot changed"></i>與目前月曆不同（將覆蓋）</span>
+        <span>・直接點選<strong>時段</strong>切換刪除線；點選<strong>日期格</strong>設定（支援多選模式或 Ctrl/Cmd／Shift 多選）</span>
+        <button type="button" class="btn-multiselect-toggle" id="previewMultiSelectBtn" onclick="togglePreviewMultiSelectMode()">
+          ☑ 多選模式
+        </button>
+      </div>
+
+      <div class="preview-batch-bar" id="previewBatchBar">
+        <div class="preview-batch-left">
+          <span class="preview-batch-count" id="previewBatchCount">已選 0 天</span>
+          <button type="button" class="preview-batch-link" onclick="selectPreviewDays('all')">全選</button>
+          <button type="button" class="preview-batch-link" onclick="selectPreviewDays('holiday')">選假日</button>
+          <button type="button" class="preview-batch-link" onclick="selectPreviewDays('weekday')">選平日</button>
+          <button type="button" class="preview-batch-link" onclick="selectPreviewDays('empty')">選空格</button>
+          <button type="button" class="preview-batch-link" onclick="selectPreviewDays('none')">取消選取</button>
+        </div>
+        <div class="preview-batch-actions">
+          <button type="button" class="btn-batch-primary" id="batchEditSlotsBtn" onclick="openBatchPreviewDayEditor()" disabled>批次設定時段…</button>
+          <button type="button" class="btn-batch-outline" id="batchSetOffBtn" onclick="applyBatchPreviewAction('off')" disabled>設為 Closed</button>
+          <button type="button" class="btn-batch-outline" id="batchClearBtn" onclick="applyBatchPreviewAction('empty')" disabled>清空</button>          
+        </div>
+      </div>
+
+      <div class="preview-workspace" id="previewWorkspace">
+        <div class="preview-image-panel" id="previewImagePanel">
+          <img id="previewOrigImg" alt="上傳的時刻表原圖" />
+          <div class="preview-image-caption" id="previewImgCaption">上傳原圖對照</div>
+        </div>
+
+        <div class="preview-cal-scroll">
+          <div class="preview-cal-inner">
+            <div class="preview-cal-header" id="previewCalHeader">January 2027</div>
+            <div class="preview-weekdays">
+              <div>Mon</div><div>Tue</div><div>Wed</div><div>Thur</div><div>Fri</div><div>Sat</div><div>Sun</div>
+            </div>
+            <div class="preview-days-grid" id="previewDaysGrid"></div>
+          </div>
+        </div>
+      </div>
+
+      <details class="preview-warnings" id="previewWarningsBox">
+        <summary id="previewWarningsSummary">辨識備註 / 未對應內容</summary>
+        <pre id="previewWarningsContent"></pre>
+      </details>
+
+      <div class="preview-apply-options">
+        <label>
+          <input type="radio" name="applyMode" value="merge" checked onchange="renderPreviewCalendar()" />
+          僅回填有辨識／保留的日期（保留其他原設定）
+        </label>
+        <label>
+          <input type="radio" name="applyMode" value="replace" onchange="renderPreviewCalendar()" />
+          整月覆蓋（清空此月未出現在預覽中的日期）
+        </label>
+        <label>
+          <input type="checkbox" id="syncCustomSlotsCheck" checked />
+          同步新增自訂時段到常用清單
+        </label>
+        <label>
+          <input type="checkbox" id="switchMonthAfterApplyCheck" checked />
+          回填後自動切換到此月份
+        </label>
+      </div>
+
+      <div class="preview-footer">
+        <div class="preview-footer-tip">確認無誤後按右側「確認回填」才會更新主月曆</div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="backToImportSource()">重新上傳</button>
+          <button type="button" class="btn-secondary" onclick="closeImportPreviewModal()">取消</button>
+          <button type="button" onclick="confirmImportApply()">確認回填至月曆</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 預覽單日微調小視窗 -->
+  <div class="modal-backdrop" id="previewDayEditorModal">
+    <div class="modal preview-day-editor">
+      <div class="modal-title" id="previewDayEditorTitle">微調單日預覽</div>
+
+      <div class="preview-compare-note" id="previewDayCompareNote">目前主月曆：無設定</div>
+
+      <div class="mode-buttons-4">
+        <button type="button" class="mode-btn" data-pmode="open" onclick="setPreviewDayMode('open')">開放時段</button>
+        <button type="button" class="mode-btn" data-pmode="off" onclick="setPreviewDayMode('off')">Closed</button>
+        <button type="button" class="mode-btn" data-pmode="empty" onclick="setPreviewDayMode('empty')">清空此日</button>
+      </div>
+
+      <div id="previewDayTimeSection">
+        <div class="preview-slot-list" id="previewDaySlotList"></div>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input type="text" id="previewAddSlotInput" placeholder="新增時段（如：11:00, 15:30）" style="flex:1; font-size:13px;" onkeydown="if(event.key==='Enter'){addSlotInPreviewEditor();}" />
+          <button type="button" class="btn-secondary" onclick="addSlotInPreviewEditor()">加入</button>
+        </div>
+        <div class="custom-hint" style="margin-bottom:10px;">可勾選是否保留各時段、切換「已約走（刪除線）」或新增遺漏時段。</div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" onclick="closePreviewDayEditor()">取消</button>
+        <button type="button" onclick="savePreviewDayEditor()">套用到預覽</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    /* ========================================
+       1. 常數與狀態資料
+    ======================================== */
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    const MONTH_ABBR_MAP = {
+      jan: 0, january: 0,
+      feb: 1, february: 1,
+      mar: 2, march: 2,
+      apr: 3, april: 3,
+      may: 4,
+      jun: 5, june: 5,
+      jul: 6, july: 6,
+      aug: 7, august: 7,
+      sep: 8, sept: 8, september: 8,
+      oct: 9, october: 9,
+      nov: 10, november: 10,
+      dec: 11, december: 11
+    };
+    const CANVAS_WIDTH = 540;
+    const CANVAS_HEIGHT = 960;
+    const IG_STORY_WIDTH = 1080;
+    const IG_STORY_HEIGHT = 1920;
+    const PNG_META_KEYWORD = "JCNailSchedule";
+
+    const timeSlots = [
+      { label: "09:00", isCustom: false },
+      { label: "10:00", isCustom: false },
+      { label: "13:00", isCustom: false },
+      { label: "13:30", isCustom: false },
+      { label: "18:00", isCustom: false },
+      { label: "19:00", isCustom: false }
+    ];
+
+    const dayData = {};
+    let activeKey = null;
+    let activeMode = "open";
+    let customBgDataUrl = null;
+    let selectedKeys = new Set();
+    let currentModalYear = null;
+    let currentModalMonth = null;
+
+    // 主月曆批次多選狀態
+    let mainMultiSelectMode = false;
+    let mainSelectedDays = new Set();
+    let mainLastClickedDay = null;
+
+    // 匯入與預覽狀態
+    let lastImportSnapshot = null;
+    let importCancelRequested = false;
+    let loadedScripts = {};
+    let currentPreviewState = {
+      year: 2027,
+      month: 0,
+      sourceLabel: "",
+      sourceKind: "text", // exact | ocr | text | excel | ics
+      ocrMode: null,      // 'grid' | 'general'
+      imageDataUrl: null,
+      imageElement: null,
+      showImage: false,
+      days: {},           // { [dayNum 1..31]: { mode: 'open'|'off', items: [{text, booked}] } }
+      warnings: [],
+      extraCustomSlots: []
+    };
+    let previewEditDayNum = null;
+    let previewEditMode = "open";
+    let previewEditItems = [];
+    // 預覽批次多選狀態
+    let previewMultiSelectMode = false;
+    let previewSelectedDays = new Set();
+    let previewLastClickedDay = null;
+    let previewEditIsBatch = false;
+
+    /* ========================================
+       2. DOM 元素
+    ======================================== */
+    const yearInput = document.getElementById("yearInput");
+    const monthSelect = document.getElementById("monthSelect");
+    const displayMonth = document.getElementById("displayMonth");
+    const daysGrid = document.getElementById("daysGrid");
+    const canvasStage = document.getElementById("canvasStage");
+    const calendarCanvas = document.getElementById("calendar-canvas");
+    const bgFileInput = document.getElementById("bgFileInput");
+    const clearBgBtn = document.getElementById("clearBgBtn");
+    const undoImportBtn = document.getElementById("undoImportBtn");
+    const toastEl = document.getElementById("toastEl");
+
+    const editModal = document.getElementById("editModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modeButtons = editModal.querySelectorAll(".mode-btn");
+    const mainMultiSelectBtn = document.getElementById("mainMultiSelectBtn");
+    const mainBatchBar = document.getElementById("mainBatchBar");
+    const mainBatchCount = document.getElementById("mainBatchCount");
+    const mainBatchEditBtn = document.getElementById("mainBatchEditBtn");
+    const mainBatchOffBtn = document.getElementById("mainBatchOffBtn");
+    const mainBatchClearBtn = document.getElementById("mainBatchClearBtn");
+    const timeSection = document.getElementById("timeSection");
+    const timeOptionsEl = document.getElementById("timeOptions");
+    const customNoteInput = document.getElementById("customNoteInput");
+
+    const importSourceModal = document.getElementById("importSourceModal");
+    const importYearInput = document.getElementById("importYearInput");
+    const importMonthSelect = document.getElementById("importMonthSelect");
+    const scheduleFileInput = document.getElementById("scheduleFileInput");
+    const scheduleDropzone = document.getElementById("scheduleDropzone");
+    const importFileTab = document.getElementById("importFileTab");
+    const importPasteTab = document.getElementById("importPasteTab");
+    const importPasteInput = document.getElementById("importPasteInput");
+    const parsePasteBtn = document.getElementById("parsePasteBtn");
+    const parseProgressWrap = document.getElementById("parseProgressWrap");
+    const parseProgressLabel = document.getElementById("parseProgressLabel");
+    const parseProgressPct = document.getElementById("parseProgressPct");
+    const parseProgressFill = document.getElementById("parseProgressFill");
+
+    const importPreviewModal = document.getElementById("importPreviewModal");
+    const previewSourceBadge = document.getElementById("previewSourceBadge");
+    const previewYearInput = document.getElementById("previewYearInput");
+    const previewMonthSelect = document.getElementById("previewMonthSelect");
+    const previewStats = document.getElementById("previewStats");
+    const toggleOrigImgBtn = document.getElementById("toggleOrigImgBtn");
+    const reparseOcrBtn = document.getElementById("reparseOcrBtn");
+    const previewWorkspace = document.getElementById("previewWorkspace");
+    const previewOrigImg = document.getElementById("previewOrigImg");
+    const previewCalHeader = document.getElementById("previewCalHeader");
+    const previewDaysGrid = document.getElementById("previewDaysGrid");
+    const previewWarningsBox = document.getElementById("previewWarningsBox");
+    const previewWarningsSummary = document.getElementById("previewWarningsSummary");
+    const previewWarningsContent = document.getElementById("previewWarningsContent");
+    const syncCustomSlotsCheck = document.getElementById("syncCustomSlotsCheck");
+    const switchMonthAfterApplyCheck = document.getElementById("switchMonthAfterApplyCheck");
+
+    const previewDayEditorModal = document.getElementById("previewDayEditorModal");
+    const previewDayEditorTitle = document.getElementById("previewDayEditorTitle");
+    const previewDayCompareNote = document.getElementById("previewDayCompareNote");
+    const previewDayTimeSection = document.getElementById("previewDayTimeSection");
+    const previewDaySlotList = document.getElementById("previewDaySlotList");
+    const previewAddSlotInput = document.getElementById("previewAddSlotInput");
+    const previewMultiSelectBtn = document.getElementById("previewMultiSelectBtn");
+    const previewBatchBar = document.getElementById("previewBatchBar");
+    const previewBatchCount = document.getElementById("previewBatchCount");
+    const batchEditSlotsBtn = document.getElementById("batchEditSlotsBtn");
+    const batchSetOffBtn = document.getElementById("batchSetOffBtn");
+    const batchClearBtn = document.getElementById("batchClearBtn");
+
+    /* ========================================
+       3. 響應式畫布縮放與共用工具
+    ======================================== */
+    function fitCanvasToScreen() {
+      const availableWidth = canvasStage.clientWidth;
+      const scale = Math.min(1, availableWidth / CANVAS_WIDTH);
+      calendarCanvas.style.transform = `scale(${scale})`;
+      canvasStage.style.height = `${Math.ceil(CANVAS_HEIGHT * scale)}px`;
+    }
+
+    function isTaiwanHoliday(year, month, day) {
+      const dayOfWeek = new Date(year, month, day).getDay();
+      return dayOfWeek === 0 || dayOfWeek === 6;
+    }
+
+    function getDayKey(year, month, day) {
+      return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+
+    function getMondayFirstDay(year, month) {
+      return (new Date(year, month, 1).getDay() + 6) % 7;
+    }
+
+    function getTimeRowIndex(text) {
+      const match = String(text).match(/(\d{1,2})\s*:/);
+      if (!match) return 1;
+      const hour = parseInt(match[1], 10);
+      if (hour < 12) return 0;
+      if (hour < 17) return 1;
+      return 2;
+    }
+
+    function cloneDayEntry(entry) {
+      if (!entry) return null;
+      return {
+        mode: entry.mode,
+        items: (entry.items || []).map(i => ({ text: String(i.text), booked: !!i.booked }))
+      };
+    }
+
+    function areDayEntriesEqual(a, b) {
+      if (!a && !b) return true;
+      if (!a || !b) return false;
+      if (a.mode !== b.mode) return false;
+      const sa = [...(a.items || [])].sort((x, y) => x.text.localeCompare(y.text, undefined, { numeric: true }));
+      const sb = [...(b.items || [])].sort((x, y) => x.text.localeCompare(y.text, undefined, { numeric: true }));
+      if (sa.length !== sb.length) return false;
+      return sa.every((item, idx) => item.text === sb[idx].text && !!item.booked === !!sb[idx].booked);
+    }
+
+    function formatDaySummary(entry) {
+      if (!entry) return "空白（無設定）";
+      if (entry.mode === "off") return "Closed";
+      if (!entry.items || entry.items.length === 0) return "空白";
+      return [...entry.items]
+        .sort((a, b) => a.text.localeCompare(b.text, undefined, { numeric: true }))
+        .map(i => i.booked ? `${i.text}(已約)` : i.text)
+        .join("、");
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 3000) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), duration);
+    }
+
+    function setProgress(active, label = "", pct = 0) {
+      parseProgressWrap.classList.toggle("active", active);
+      if (label) parseProgressLabel.textContent = label;
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      parseProgressPct.textContent = `${clamped}%`;
+      parseProgressFill.style.width = `${clamped}%`;
+    }
+
+    function loadExternalScript(url) {
+      if (loadedScripts[url]) return loadedScripts[url];
+      loadedScripts[url] = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = url;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => {
+          delete loadedScripts[url];
+          reject(new Error(`無法載入外部元件：${url}`));
+        };
+        document.head.appendChild(s);
+      });
+      return loadedScripts[url];
+    }
+
+    function ensureYearInMainInput(year) {
+      if (year < parseInt(yearInput.min, 10)) yearInput.min = String(year);
+      if (year > parseInt(yearInput.max, 10)) yearInput.max = String(year);
+    }
+
+    /* ========================================
+       4. 背景圖片處理
+    ======================================== */
+    function stretchImageToInstagramStory(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const offCanvas = document.createElement("canvas");
+        offCanvas.width = IG_STORY_WIDTH;
+        offCanvas.height = IG_STORY_HEIGHT;
+        offCanvas.getContext("2d").drawImage(img, 0, 0, IG_STORY_WIDTH, IG_STORY_HEIGHT);
+        callback(offCanvas.toDataURL("image/jpeg", 0.92));
+      };
+      img.src = dataUrl;
+    }
+
+    function clearBackgroundImage() {
+      customBgDataUrl = null;
+      calendarCanvas.style.backgroundImage = "";
+      calendarCanvas.classList.remove("has-bg");
+      bgFileInput.value = "";
+      clearBgBtn.disabled = true;
+    }
+
+    /* ========================================
+       5. 主月曆渲染
+    ======================================== */
+    function updateMainBatchUI() {
+      const count = mainSelectedDays.size;
+      const showBar = mainMultiSelectMode || count > 0;
+      mainBatchBar.classList.toggle("open", showBar);
+      mainMultiSelectBtn.classList.toggle("active", mainMultiSelectMode);
+      mainMultiSelectBtn.textContent = "☑ 結束多選模式";
+      mainBatchCount.textContent = `已選 ${count} 天`;
+
+      const disabled = count === 0;
+      mainBatchEditBtn.disabled = disabled;
+      mainBatchOffBtn.disabled = disabled;
+      mainBatchClearBtn.disabled = disabled;
+    }
+
+    function toggleMainMultiSelectMode() {
+      mainMultiSelectMode = !mainMultiSelectMode;
+      if (!mainMultiSelectMode) {
+        mainSelectedDays.clear();
+        mainLastClickedDay = null;
+      }
+      renderCalendar();
+    }
+
+    function selectMainDays(type) {
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      if (type === "none") {
+        mainSelectedDays.clear();
+        mainLastClickedDay = null;
+      } else {
+        mainSelectedDays.clear();
+        for (let d = 1; d <= daysInMonth; d++) {
+          const isHol = isTaiwanHoliday(year, month, d);
+          const isEmpty = !dayData[getDayKey(year, month, d)];
+          if (
+            type === "all" ||
+            (type === "holiday" && isHol) ||
+            (type === "weekday" && !isHol) ||
+            (type === "empty" && isEmpty)
+          ) {
+            mainSelectedDays.add(d);
+          }
+        }
+      }
+      renderCalendar();
+    }
+
+    function handleMainDayClick(year, month, day, event) {
+      const hasModifier = event.ctrlKey || event.metaKey || event.shiftKey;
+      if (mainMultiSelectMode || hasModifier) {
+        if (!mainMultiSelectMode) mainMultiSelectMode = true;
+
+        if (event.shiftKey && mainLastClickedDay !== null) {
+          const start = Math.min(mainLastClickedDay, day);
+          const end = Math.max(mainLastClickedDay, day);
+          for (let d = start; d <= end; d++) {
+            mainSelectedDays.add(d);
+          }
+        } else {
+          if (mainSelectedDays.has(day)) {
+            mainSelectedDays.delete(day);
+          } else {
+            mainSelectedDays.add(day);
+          }
+        }
+        mainLastClickedDay = day;
+        renderCalendar();
+        return;
+      }
+      openModal(year, month, day);
+    }
+
+    function applyBatchMainAction(action) {
+      if (mainSelectedDays.size === 0) return;
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      mainSelectedDays.forEach(day => {
+        const key = getDayKey(year, month, day);
+        if (action === "off") {
+          dayData[key] = { mode: "off", items: [] };
+        } else if (action === "empty") {
+          delete dayData[key];
+        }
+      });
+      renderCalendar();
+      const labelMap = { off: "設為 Closed", empty: "清空" };
+      showToast(`已將選取的 ${mainSelectedDays.size} 天${labelMap[action] || "更新"}。`);
+    }
+
+    function openBatchMainEditor() {
+      if (mainSelectedDays.size === 0) return;
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      currentModalYear = year;
+      currentModalMonth = month;
+      selectedKeys = new Set(Array.from(mainSelectedDays).map(d => getDayKey(year, month, d)));
+      activeKey = null;
+
+      const sortedDays = Array.from(mainSelectedDays).sort((a, b) => a - b);
+      modalTitle.textContent = `批次設定 ${sortedDays.length} 天`;
+      setModalMode("open");
+      renderModalTimeOptions([]);
+      customNoteInput.value = "";
+      editModal.classList.add("open");
+    }
+
+    
+    function renderCalendar() {
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      const firstDay = getMondayFirstDay(year, month);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      displayMonth.textContent = MONTH_NAMES[month];
+      daysGrid.innerHTML = "";
+
+      for (let i = 0; i < firstDay; i++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.className = "day-cell empty";
+        daysGrid.appendChild(emptyCell);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = getDayKey(year, month, day);
+        const data = dayData[key];
+
+        const cell = document.createElement("div");
+        cell.className = "day-cell" + (isTaiwanHoliday(year, month, day) ? " holiday" : "");
+        if (mainSelectedDays.has(day)) cell.classList.add("selected");
+        if (mainMultiSelectMode) cell.classList.add("multiselect-cursor");
+        cell.onclick = (e) => {
+          if (mainMultiSelectMode || e.ctrlKey || e.metaKey || e.shiftKey) {
+            handleMainDayClick(year, month, day, e);
+          }
+        };
+
+        const num = document.createElement("div");
+        num.className = "day-number";
+        num.textContent = String(day).padStart(2, "0");
+        num.title = "點一下設定時段 / Closed";
+        num.onclick = (e) => {
+          e.stopPropagation();
+          handleMainDayClick(year, month, day, e);
+        };
+
+        const content = document.createElement("div");
+        content.className = "day-content";
+
+        if (data) {
+          if (data.mode === "off") {
+            const label = document.createElement("div");
+            label.className = "off-label";
+            label.textContent = "Closed";
+            content.appendChild(label);
+          } else {
+            const rows = [0, 1, 2].map(() => {
+              const row = document.createElement("div");
+              row.className = "time-row";
+              return row;
+            });
+
+            const sortedItems = [...data.items].sort((a, b) =>
+              a.text.localeCompare(b.text, undefined, { numeric: true })
+            );
+
+            sortedItems.forEach((item) => {
+              const span = document.createElement("div");
+              span.className = "time-item" + (item.booked ? " booked" : "");
+              span.textContent = item.text;
+              span.title = "點一下切換刪除線（已約走）";
+              span.onclick = (e) => {
+                e.stopPropagation();
+                item.booked = !item.booked;
+                span.classList.toggle("booked", item.booked);
+              };
+              rows[getTimeRowIndex(item.text)].appendChild(span);
+            });
+
+            rows.forEach((row) => content.appendChild(row));
+          }
+        }
+
+        cell.append(num, content);
+        daysGrid.appendChild(cell);
+      }
+
+      const remaining = 42 - (firstDay + daysInMonth);
+      for (let i = 0; i < remaining; i++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.className = "day-cell empty";
+        daysGrid.appendChild(emptyCell);
+      }
+      updateMainBatchUI();
+    }
+
+    /* ========================================
+       6. 編輯視窗與單日操作（原功能）
+    ======================================== */
+       
+
+    function renderModalTimeOptions(selectedTexts = []) {
+      timeOptionsEl.innerHTML = "";
+      timeSlots.forEach((slot, index) => {
+        const chip = document.createElement("div");
+        chip.className = "time-chip";
+
+        const label = document.createElement("label");
+        label.className = "time-chip-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.value = slot.label;
+        checkbox.checked = selectedTexts.includes(slot.label);
+
+        label.append(checkbox, document.createTextNode(slot.label));
+        chip.appendChild(label);
+
+        if (slot.isCustom) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-slot-btn";
+          delBtn.textContent = "×";
+          delBtn.title = "刪除此自訂時段";
+          delBtn.onclick = (e) => {
+            e.stopPropagation();
+            const currentChecked = Array.from(
+              timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
+            ).map(cb => cb.value);
+            timeSlots.splice(index, 1);
+            renderModalTimeOptions(currentChecked);
+          };
+          chip.appendChild(delBtn);
+        }
+
+        timeOptionsEl.appendChild(chip);
+      });
+    }
+
+    function setModalMode(mode) {
+      activeMode = mode;
+      modeButtons.forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      timeSection.style.display = mode === "open" ? "block" : "none";
+    }
+
+    function openModal(year, month, day) {
+      currentModalYear = year;
+      currentModalMonth = month;
+      activeKey = getDayKey(year, month, day);
+      selectedKeys = new Set([activeKey]);
+
+      modalTitle.textContent = `${MONTH_NAMES[month]} ${day}, ${year}`;
+      const existing = dayData[activeKey] || { mode: "open", items: [] };
+      setModalMode(existing.mode);
+
+      renderModalTimeOptions(existing.items ? existing.items.map(i => i.text) : []);
+      customNoteInput.value = "";
+      editModal.classList.add("open");
+    }
+
+    function saveCurrentDay() {
+      if (selectedKeys.size === 0) return;
+
+      if (activeMode === "open") {
+        const selectedLabels = Array.from(
+          timeOptionsEl.querySelectorAll('input[type="checkbox"]:checked')
+        ).map(cb => cb.value);
+
+        const rawCustom = customNoteInput.value.trim();
+        if (rawCustom) {
+          rawCustom.split(/[,，、;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(slotText => {
+            if (!timeSlots.some(s => s.label === slotText)) {
+              timeSlots.push({ label: slotText, isCustom: true });
+            }
+            if (!selectedLabels.includes(slotText)) {
+              selectedLabels.push(slotText);
+            }
+          });
+        }
+
+        selectedKeys.forEach(key => {
+          const oldItems = (dayData[key] && dayData[key].items) || [];
+          const bookedMap = Object.fromEntries(oldItems.map(i => [i.text, i.booked]));
+          const selectedItems = selectedLabels.map(text => ({
+            text,
+            booked: !!bookedMap[text]
+          }));
+
+          if (selectedItems.length === 0) {
+            delete dayData[key];
+          } else {
+            dayData[key] = { mode: "open", items: selectedItems };
+          }
+        });
+      } else {
+        selectedKeys.forEach(key => {
+          dayData[key] = { mode: activeMode, items: [] };
+        });
+      }
+
+      closeModal();
+      renderCalendar();
+      updateMainBatchUI();
+    }
+
+    function clearCurrentDay() {
+      selectedKeys.forEach(key => delete dayData[key]);
+      closeModal();
+      renderCalendar();
+    }
+
+    function closeModal() {
+      editModal.classList.remove("open");
+      activeKey = null;
+      selectedKeys.clear();
+    }
+
+    /* ========================================
+       7. PNG 內嵌中繼資料（100% 無損還原用）
+    ======================================== */
+    const CRC32_TABLE = (() => {
+      const table = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        table[i] = c >>> 0;
+      }
+      return table;
+    })();
+
+    function crc32(bytes) {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        c = CRC32_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      }
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function uint32ToBytesBE(val) {
+      return new Uint8Array([
+        (val >>> 24) & 0xFF,
+        (val >>> 16) & 0xFF,
+        (val >>> 8) & 0xFF,
+        val & 0xFF
+      ]);
+    }
+
+    function readUint32BE(bytes, offset) {
+      return ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function isPngSignature(bytes) {
+      const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+      if (bytes.length < 8) return false;
+      return sig.every((b, idx) => bytes[idx] === b);
+    }
+
+    async function embedScheduleMetadataIntoPng(blob, payload) {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      if (!isPngSignature(buf)) return blob;
+
+      // 建立 tEXt chunk: keyword + 0x00 + base64(utf8(json))
+      const keywordBytes = new TextEncoder().encode(PNG_META_KEYWORD);
+      const textBytes = new TextEncoder().encode(utf8ToBase64(JSON.stringify(payload)));
+      const dataLen = keywordBytes.length + 1 + textBytes.length;
+      const chunkTypeAndData = new Uint8Array(4 + dataLen);
+      chunkTypeAndData.set([0x74, 0x45, 0x58, 0x74], 0); // "tEXt"
+      chunkTypeAndData.set(keywordBytes, 4);
+      chunkTypeAndData[4 + keywordBytes.length] = 0;
+      chunkTypeAndData.set(textBytes, 5 + keywordBytes.length);
+
+      const chunk = new Uint8Array(4 + chunkTypeAndData.length + 4);
+      chunk.set(uint32ToBytesBE(dataLen), 0);
+      chunk.set(chunkTypeAndData, 4);
+      chunk.set(uint32ToBytesBE(crc32(chunkTypeAndData)), 4 + chunkTypeAndData.length);
+
+      // 掃描找到 IEND chunk 位置並插入於其前
+      let pos = 8;
+      let iendPos = -1;
+      while (pos + 12 <= buf.length) {
+        const len = readUint32BE(buf, pos);
+        const type = String.fromCharCode(buf[pos + 4], buf[pos + 5], buf[pos + 6], buf[pos + 7]);
+        if (type === "IEND") {
+          iendPos = pos;
+          break;
+        }
+        pos += 12 + len;
+      }
+      if (iendPos === -1) return blob;
+
+      const out = new Uint8Array(buf.length + chunk.length);
+      out.set(buf.subarray(0, iendPos), 0);
+      out.set(chunk, iendPos);
+      out.set(buf.subarray(iendPos), iendPos + chunk.length);
+      return new Blob([out], { type: "image/png" });
+    }
+
+    async function extractScheduleMetadataFromPng(file) {
+      try {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (!isPngSignature(buf)) return null;
+        let pos = 8;
+        while (pos + 12 <= buf.length) {
+          const len = readUint32BE(buf, pos);
+          const type = String.fromCharCode(buf[pos + 4], buf[pos + 5], buf[pos + 6], buf[pos + 7]);
+          if (type === "tEXt" && pos + 8 + len <= buf.length) {
+            const data = buf.subarray(pos + 8, pos + 8 + len);
+            const nullIdx = data.indexOf(0);
+            if (nullIdx > 0) {
+              const keyword = new TextDecoder("latin1").decode(data.subarray(0, nullIdx));
+              if (keyword === PNG_META_KEYWORD) {
+                const b64 = new TextDecoder("latin1").decode(data.subarray(nullIdx + 1));
+                const jsonStr = base64ToUtf8(b64);
+                const parsed = JSON.parse(jsonStr);
+                if (parsed && parsed.app === "JC_Nail_Studio_Calendar" && parsed.days) {
+                  return parsed;
+                }
+              }
+            }
+          }
+          if (type === "IEND") break;
+          pos += 12 + len;
+        }
+      } catch (e) {
+        return null;
+      }
+      return null;
+    }
+
+    /* ========================================
+       8. 匯出圖片（保留原分享/下載機制 + 內嵌資料）
+    ======================================== */
+    function downloadImage() {
+      const year = parseInt(yearInput.value, 10);
+      const month = parseInt(monthSelect.value, 10);
+      const monthNum = String(month + 1).padStart(2, "0");
+      const filename = `JC_Nail_Studio_${monthNum}_${year}.png`;
+
+      const prevTransform = calendarCanvas.style.transform;
+      calendarCanvas.style.transform = "none";
+
+      const selectedCells = Array.from(daysGrid.querySelectorAll(".day-cell.selected"));
+      selectedCells.forEach(el => el.classList.remove("selected"));
+      html2canvas(calendarCanvas, {
+        scale: 2,
+        width: CANVAS_WIDTH,
+        height: CANVAS_HEIGHT,
+        useCORS: true,
+        backgroundColor: null
+      })
+        .then(canvas => {
+          calendarCanvas.style.transform = prevTransform;
+
+          canvas.toBlob(async (rawBlob) => {
+            if (!rawBlob) {
+              alert("圖片產生失敗，請重新整理頁面後再試一次。");
+              return;
+            }
+
+            // 內嵌目前月份完整時段 JSON，日後重新上傳可直接 100% 精準回填
+            let finalBlob = rawBlob;
+            try {
+              const monthDays = {};
+              const daysInMonth = new Date(year, month + 1, 0).getDate();
+              for (let d = 1; d <= daysInMonth; d++) {
+                const k = getDayKey(year, month, d);
+                if (dayData[k]) monthDays[k] = cloneDayEntry(dayData[k]);
+              }
+              const payload = {
+                app: "JC_Nail_Studio_Calendar",
+                version: 1,
+                year,
+                month,
+                timeSlots: timeSlots.map(s => ({ label: s.label, isCustom: !!s.isCustom })),
+                days: monthDays
+              };
+              finalBlob = await embedScheduleMetadataIntoPng(rawBlob, payload);
+            } catch (err) {
+              finalBlob = rawBlob;
+            }
+
+            const file = new File([finalBlob], filename, { type: "image/png" });
+
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              try {
+                await navigator.share({ files: [file], title: filename });
+                return;
+              } catch (err) {
+                if (err.name === "AbortError") return;
+              }
+            }
+
+            const url = URL.createObjectURL(finalBlob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            setTimeout(() => {
+              URL.revokeObjectURL(url);
+            }, 3000);
+          }, "image/png");
+          selectedCells.forEach(el => el.classList.add("selected"));
+        })        
+        .catch(() => {
+          calendarCanvas.style.transform = prevTransform;
+          alert("圖片產生失敗，請確認背景圖片是否過大。");
+          selectedCells.forEach(el => el.classList.add("selected"));
+        });
+    }
+
+    /* ========================================
+       9. 匯入時刻表來源視窗操作
+    ======================================== */
+    function openImportSourceModal() {
+      importCancelRequested = false;
+      importYearInput.value = yearInput.value;
+      importMonthSelect.value = monthSelect.value;
+      scheduleFileInput.value = "";
+      setProgress(false);
+      importSourceModal.classList.add("open");
+    }
+
+    function closeImportSourceModal() {
+      importCancelRequested = true;
+      setProgress(false);
+      importSourceModal.classList.remove("open");
+    }
+
+    function switchImportTab(tab) {
+      document.querySelectorAll(".import-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+      importFileTab.style.display = tab === "file" ? "block" : "none";
+      importPasteTab.style.display = tab === "paste" ? "block" : "none";
+      parsePasteBtn.style.display = tab === "paste" ? "inline-flex" : "none";
+    }
+
+    function backToImportSource() {
+      importPreviewModal.classList.remove("open");
+      openImportSourceModal();
+    }
+
+    /* ========================================
+       10. 通用文字 / CSV / JSON / ICS / Excel 解析器
+    ======================================== */
+    function normalizeTimeToken(raw) {
+      if (!raw) return null;
+      let s = String(raw).trim()
+        .replace(/[：.．]/g, ":")
+        .replace(/點半/g, ":30")
+        .replace(/點(\d{1,2})分?/g, ":$1")
+        .replace(/點$/g, ":00");
+      const m = s.match(/^(\d{1,2}):(\d{1,2})$/);
+      if (!m) return null;
+      const h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+      return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    }
+
+    function hasUnicodeStrikethrough(str) {
+      return /\u0336|\u0335/.test(str);
+    }
+
+    function stripUnicodeStrikethrough(str) {
+      return str.replace(/[\u0336\u0335]/g, "");
+    }
+
+    function detectYearMonthFromText(text, fallbackYear, fallbackMonth) {
+      let year = fallbackYear;
+      let month = fallbackMonth;
+      let detected = false;
+
+      // e.g. 2027年1月 / 2027-01 / 2027/1
+      const ymMatch = text.match(/(20[2-4]\d)\s*[年\/\-.]\s*(\d{1,2})\s*月?/);
+      if (ymMatch) {
+        const y = parseInt(ymMatch[1], 10);
+        const m = parseInt(ymMatch[2], 10) - 1;
+        if (m >= 0 && m <= 11) {
+          return { year: y, month: m, detected: true };
+        }
+      }
+
+      // e.g. January 2027 / Jan 2027 / 2027 January
+      const engMonthMatch = text.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\b/i);
+      const yearOnlyMatch = text.match(/\b(20[2-4]\d)\b/);
+      if (engMonthMatch) {
+        month = MONTH_ABBR_MAP[engMonthMatch[1].toLowerCase()];
+        detected = true;
+      }
+      if (yearOnlyMatch) {
+        year = parseInt(yearOnlyMatch[1], 10);
+        detected = true;
+      }
+
+      if (!engMonthMatch) {
+        const cnMonthMatch = text.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*月(?!\s*\d{1,2})/);
+        if (cnMonthMatch) {
+          month = parseInt(cnMonthMatch[1], 10) - 1;
+          detected = true;
+        }
+      }
+      return { year, month, detected };
+    }
+
+    function mergeParsedDay(daysObj, dayNum, entry) {
+      if (!entry || dayNum < 1 || dayNum > 31) return;
+      if (entry.mode === "off") {
+        daysObj[dayNum] = { mode: "off", items: [] };
+        return;
+      }
+      if (!daysObj[dayNum] || daysObj[dayNum].mode === "off") {
+        daysObj[dayNum] = { mode: "open", items: [] };
+      }
+      const existingMap = new Map(daysObj[dayNum].items.map(i => [i.text, i]));
+      (entry.items || []).forEach(it => {
+        if (existingMap.has(it.text)) {
+          if (it.booked) existingMap.get(it.text).booked = true;
+        } else {
+          existingMap.set(it.text, { text: it.text, booked: !!it.booked });
+        }
+      });
+      daysObj[dayNum].items = Array.from(existingMap.values());
+    }
+
+    function extractItemsFromSegment(segment) {
+      const items = [];
+      // 先找明確刪除線標記 ~~10:00~~ 或 <s>10:00</s>
+      let working = segment;
+      const bookedTokens = new Set();
+
+      working = working.replace(/(?:~~|<s>|<del>)\s*([^~<]+?)\s*(?:~~|<\/s>|<\/del>)/gi, (_, inner) => {
+        const matches = inner.match(/\d{1,2}\s*[:：.．點]\s*(?:\d{1,2}|半)?/g) || [];
+        matches.forEach(tok => {
+          const norm = normalizeTimeToken(tok);
+          if (norm) bookedTokens.add(norm);
+        });
+        return ` ${inner} `;
+      });
+
+      // 掃描所有時間與其緊接的狀態標記（例如 13:00(滿)、13:00 已約、13:00*、13:00[x]）
+      const timeRegex = /([^\s,，、;；|]*\d{1,2}[\u0336\u0335]*\s*[:：.．點][\u0336\u0335]*\s*(?:\d{1,2}|半)?[\u0336\u0335]*)(\s*(?:[\(（\[]?\s*(?:已約走?|約滿|預約|滿|booked|x|✓|✔)\s*[\)）\]]?|\*|[xX]))?/gi;
+      let m;
+      while ((m = timeRegex.exec(working)) !== null) {
+        const rawTok = m[1];
+        const flag = m[2] || "";
+        const isUnicodeStrike = hasUnicodeStrikethrough(rawTok);
+        const cleaned = stripUnicodeStrikethrough(rawTok).replace(/[^0-9:：.．點半]/g, "");
+        const norm = normalizeTimeToken(cleaned);
+        if (!norm) continue;
+        // 過濾掉明顯不是時間的數字（如月份 1.5 被誤看）
+        if (cleaned.includes(".") && !cleaned.includes(":")) {
+          const parts = cleaned.split(".");
+          if (parts[1].length !== 2) continue;
+        }
+        const booked = isUnicodeStrike || bookedTokens.has(norm) || /(已約|約滿|預約|滿|booked|\*|\[x\]|\(x\)|✓|✔)/i.test(flag);
+        items.push({ text: norm, booked });
+      }
+      return items;
+    }
+
+    function parseTimetableText(rawText, defaultYear, defaultMonth) {
+      const text = String(rawText || "").replace(/\r\n/g, "\n");
+      const ym = detectYearMonthFromText(text, defaultYear, defaultMonth);
+      let year = ym.year;
+      let month = ym.month;
+      const days = {};
+      const warnings = [];
+      let currentDay = null;
+      let detectedMonthVotes = {};
+
+      const lines = text.split("\n");
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        let rest = line;
+        let lineDay = null;
+        let lineMonth = null;
+        let lineYear = null;
+
+        // 1. YYYY-MM-DD / YYYY/MM/DD
+        let dm = line.match(/^(20[2-4]\d)\s*[\/\-.\u5e74]\s*(\d{1,2})\s*[\/\-.\u6708]\s*(\d{1,2})\s*(?:日|號)?(?:\s*[\(（][^\)）]{1,4}[\)）])?[\s,，、:;：|]*(.*)$/);
+        if (dm) {
+          lineYear = parseInt(dm[1], 10);
+          lineMonth = parseInt(dm[2], 10) - 1;
+          lineDay = parseInt(dm[3], 10);
+          rest = dm[4];
+        } else {
+          // 2. M/D 或 M月D日
+          dm = line.match(/^(\d{1,2})\s*(?:\/|月)\s*(\d{1,2})\s*(?:日|號)?(?:\s*[\(（][^\)）]{1,4}[\)）])?[\s,，、:;：|]*(.*)$/);
+          if (dm && parseInt(dm[1], 10) >= 1 && parseInt(dm[1], 10) <= 12 && parseInt(dm[2], 10) >= 1 && parseInt(dm[2], 10) <= 31) {
+            lineMonth = parseInt(dm[1], 10) - 1;
+            lineDay = parseInt(dm[2], 10);
+            rest = dm[3];
+          } else {
+            // 3. D日 / D號 / 純日期開頭 "05 10:00 13:00"
+            dm = line.match(/^(\d{1,2})\s*(?:日|號)(?:\s*[\(（][^\)）]{1,4}[\)）])?[\s,，、:;：|]*(.*)$/);
+            if (dm && parseInt(dm[1], 10) >= 1 && parseInt(dm[1], 10) <= 31) {
+              lineDay = parseInt(dm[1], 10);
+              rest = dm[2];
+            } else {
+              dm = line.match(/^(\d{1,2})(?:\s*[\(（][一二三四五六日天MonTueWedThuFriSatSun]{1,4}[\)）])?[\s,，、|]+((?:closed|off|公休|店休|休息|休|\d{1,2}\s*[:：]|~~|<s>).*)$/i);
+              if (dm && parseInt(dm[1], 10) >= 1 && parseInt(dm[1], 10) <= 31) {
+                lineDay = parseInt(dm[1], 10);
+                rest = dm[2];
+              }
+            }
+          }
+        }
+
+        if (lineDay !== null) {
+          currentDay = lineDay;
+          if (lineMonth !== null) {
+            detectedMonthVotes[lineMonth] = (detectedMonthVotes[lineMonth] || 0) + 1;
+            if (lineYear !== null) year = lineYear;
+          }
+        }
+
+        const targetDay = lineDay !== null ? lineDay : currentDay;
+        if (targetDay === null) {
+          // 若是單行標題/表頭則略過，否則記錄未解析
+          if (!/^(date|日期|星期|mon|tue|wed|預約|時刻表|20\d{2})/i.test(line)) {
+            warnings.push(line);
+          }
+          continue;
+        }
+
+        // 檢查 Closed / 休
+        if (/(^|[\s,，、|;；])(closed|off|公休|店休|休息|休|不接)([\s,，、|;；]|$)/i.test(rest) && !/\d{1,2}\s*[:：]/.test(rest)) {
+          mergeParsedDay(days, targetDay, { mode: "off", items: [] });
+          continue;
+        }
+
+        const items = extractItemsFromSegment(rest);
+        if (items.length > 0) {
+          mergeParsedDay(days, targetDay, { mode: "open", items });
+        } else if (rest.trim() && lineDay !== null) {
+          // 行首有日期但沒有認得的時間
+          if (/^[\-—－無空\s]+$/.test(rest.trim())) continue;
+          warnings.push(line);
+        } else if (rest.trim() && lineDay === null) {
+          warnings.push(line);
+        }
+      }
+
+      // 選出出現次數最多的月份
+      const voteKeys = Object.keys(detectedMonthVotes);
+      if (voteKeys.length > 0) {
+        voteKeys.sort((a, b) => detectedMonthVotes[b] - detectedMonthVotes[a]);
+        month = parseInt(voteKeys[0], 10);
+      }
+
+      return { year, month, days, warnings };
+    }
+
+    function parseJsonSchedule(parsed, defaultYear, defaultMonth) {
+      const days = {};
+      const warnings = [];
+      let year = defaultYear;
+      let month = defaultMonth;
+      let extraCustomSlots = [];
+
+      if (parsed && parsed.app === "JC_Nail_Studio_Calendar" && parsed.days) {
+        year = Number.isInteger(parsed.year) ? parsed.year : defaultYear;
+        month = Number.isInteger(parsed.month) ? parsed.month : defaultMonth;
+        if (Array.isArray(parsed.timeSlots)) {
+          extraCustomSlots = parsed.timeSlots
+            .filter(s => s && s.label && s.label !== "Closed")
+            .map(s => String(s.label));
+        }
+        Object.entries(parsed.days).forEach(([key, val]) => {
+          const m = key.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (m) {
+            const ky = parseInt(m[1], 10);
+            const km = parseInt(m[2], 10) - 1;
+            const kd = parseInt(m[3], 10);
+            if (!Number.isInteger(parsed.year)) { year = ky; month = km; }
+            if (ky === year && km === month && val) {
+              if (val.mode === "off") {
+                days[kd] = { mode: "off", items: [] };
+              } else if (Array.isArray(val.items)) {
+                days[kd] = {
+                  mode: "open",
+                  items: val.items.map(i => ({
+                    text: typeof i === "string" ? i : String(i.text),
+                    booked: typeof i === "object" ? !!i.booked : false
+                  }))
+                };
+              }
+            }
+          }
+        });
+        return { year, month, days, warnings, extraCustomSlots, exact: true };
+      }
+
+      // 通用 JSON 結構支援：{"2027-01-05": ["10:00", "13:00"]} 或 {"5": "Closed"} 或陣列
+      const entries = Array.isArray(parsed)
+        ? parsed.map(o => [o.date || o.day || "", o])
+        : Object.entries(parsed || {});
+
+      const monthVotes = {};
+      entries.forEach(([key, val]) => {
+        const km = String(key).match(/^(?:(\d{4})[\-\/])?(\d{1,2})[\-\/](\d{1,2})$/);
+        let d = null;
+        if (km) {
+          if (km[1]) year = parseInt(km[1], 10);
+          const mm = parseInt(km[2], 10) - 1;
+          monthVotes[mm] = (monthVotes[mm] || 0) + 1;
+          d = parseInt(km[3], 10);
+        } else if (/^\d{1,2}$/.test(String(key).trim())) {
+          d = parseInt(String(key).trim(), 10);
+        }
+        if (!d || d < 1 || d > 31) return;
+
+        if (typeof val === "string") {
+          if (/closed|off|休/i.test(val)) mergeParsedDay(days, d, { mode: "off" });
+          else {
+            const items = extractItemsFromSegment(val);
+            if (items.length) mergeParsedDay(days, d, { mode: "open", items });
+          }
+        } else if (Array.isArray(val)) {
+          const items = val.map(v => {
+            if (typeof v === "string") {
+              const found = extractItemsFromSegment(v);
+              return found[0] || { text: v.trim(), booked: false };
+            }
+            return { text: String(v.text || v.time || ""), booked: !!v.booked };
+          }).filter(i => i.text);
+          if (items.length) mergeParsedDay(days, d, { mode: "open", items });
+        } else if (val && typeof val === "object") {
+          if (val.mode === "off" || val.closed) mergeParsedDay(days, d, { mode: "off" });
+          else if (Array.isArray(val.items || val.slots || val.times)) {
+            const list = (val.items || val.slots || val.times).map(v =>
+              typeof v === "string" ? { text: v, booked: false } : { text: String(v.text || v.time || ""), booked: !!v.booked }
+            ).filter(i => i.text);
+            if (list.length) mergeParsedDay(days, d, { mode: "open", items: list });
+          }
+        }
+      });
+
+      const vk = Object.keys(monthVotes);
+      if (vk.length) {
+        vk.sort((a, b) => monthVotes[b] - monthVotes[a]);
+        month = parseInt(vk[0], 10);
+      }
+      return { year, month, days, warnings, extraCustomSlots, exact: false };
+    }
+
+    function parseIcsSchedule(text, defaultYear, defaultMonth) {
+      const days = {};
+      const warnings = [];
+      const monthVotes = {};
+      let detectedYear = defaultYear;
+      const blocks = text.split(/BEGIN:VEVENT/i).slice(1);
+
+      blocks.forEach(block => {
+        const dtMatch = block.match(/DTSTART[^:]*:(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/i);
+        if (!dtMatch) return;
+        const y = parseInt(dtMatch[1], 10);
+        const m = parseInt(dtMatch[2], 10) - 1;
+        const d = parseInt(dtMatch[3], 10);
+        const sumMatch = block.match(/SUMMARY[^:]*:([^\r\n]+)/i);
+        const summary = sumMatch ? sumMatch[1].trim() : "";
+
+        detectedYear = y;
+        monthVotes[m] = (monthVotes[m] || 0) + 1;
+
+        if (/closed|off|公休|店休|休/i.test(summary)) {
+          mergeParsedDay(days, d, { mode: "off" });
+        } else if (dtMatch[4] && dtMatch[5]) {
+          const timeStr = `${dtMatch[4]}:${dtMatch[5]}`;
+          const booked = /(已約|約滿|滿|booked|busy|reserved)/i.test(summary);
+          mergeParsedDay(days, d, { mode: "open", items: [{ text: timeStr, booked }] });
+        }
+      });
+
+      const vk = Object.keys(monthVotes);
+      let month = defaultMonth;
+      if (vk.length) {
+        vk.sort((a, b) => monthVotes[b] - monthVotes[a]);
+        month = parseInt(vk[0], 10);
+      }
+      if (!Object.keys(days).length) warnings.push("在 ICS 檔案中未找到可用的時段事件。");
+      return { year: detectedYear, month, days, warnings };
+    }
+
+    function parseCsvRowsToText(rows) {
+      return rows.map(row => row.map(c => String(c ?? "").trim()).filter(Boolean).join(" ")).filter(Boolean).join("\n");
+    }
+
+    function parseCsvText(rawText, defaultYear, defaultMonth) {
+      const lines = rawText.replace(/\r\n/g, "\n").split("\n").filter(l => l.trim());
+      const rows = lines.map(line => {
+        // 簡易 RFC4180 逗號/Tab 切割
+        const sep = line.includes("\t") && !line.includes(",") ? "\t" : ",";
+        const cols = [];
+        let cur = "";
+        let inQuote = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            inQuote = !inQuote;
+          } else if (ch === sep && !inQuote) {
+            cols.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur.trim());
+        return cols;
+      });
+      return parseTimetableText(parseCsvRowsToText(rows), defaultYear, defaultMonth);
+    }
+
+    /* ========================================
+       11. 圖片辨識引擎（JC 格線切割 + 刪除線偵測 + 通用 OCR）
+    ======================================== */
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const dataUrl = e.target.result;
+          const img = new Image();
+          img.onload = () => resolve({ img, dataUrl });
+          img.onerror = () => reject(new Error("圖片讀取失敗"));
+          img.src = dataUrl;
+        };
+        reader.onerror = () => reject(new Error("檔案讀取失敗"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function imageToCanvas(img, maxW = 1080) {
+      const scale = img.naturalWidth > maxW ? (maxW / img.naturalWidth) : 1;
+      const w = Math.round(img.naturalWidth * scale);
+      const h = Math.round(img.naturalHeight * scale);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+      return { canvas, ctx, w, h, scale };
+    }
+
+    function lumAt(data, idx) {
+      return 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+    }
+
+    // 計算 JC Nail Studio 格線（支援 9:16 原圖與動態列高）
+    function getJcGridCellRects(ctx, w, h) {
+      const s = w / CANVAS_WIDTH; // 1080px 寬時 s=2
+      const padX = 24 * s;
+      const gapX = 6 * s;
+      const cellW = (w - padX * 2 - gapX * 6) / 7;
+      const colRanges = [];
+      for (let c = 0; c < 7; c++) {
+        const x0 = Math.round(padX + c * (cellW + gapX));
+        colRanges.push({ x0, x1: Math.round(x0 + cellW) });
+      }
+
+      // 依 CSS padding 220px + weekdays (~28px) => 約 248*s，並在 230*s..280*s 搜尋最清楚的頂邊
+      const expectedY0 = 248 * s;
+      const expectedCellH = 92 * s;
+      const expectedGapY = 6 * s;
+
+      // 在預設背景與自訂背景皆適用：直接利用該圖各列邊界 luminance 變化微調
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+      const rowHasText = (y) => {
+        if (y < 0 || y >= h) return false;
+        let darkCount = 0;
+        for (let x = Math.round(padX); x < Math.round(w - padX); x += 2) {
+          const lum = lumAt(imgData, (y * w + x) * 4);
+          if (lum < 195) darkCount++;
+        }
+        return darkCount > 8;
+      };
+
+      // 建立 6 列範圍（若偵測到第 6 列沒有任何格框或太貼近 footer，依然安全切割）
+      const rows = [];
+      let curY = expectedY0;
+      for (let r = 0; r < 6; r++) {
+        const estY1 = Math.min(h - 1, curY + expectedCellH);
+        // 在 estY1 附近找一個「無文字的水平空白縫」以應對動態增高的列
+        let splitY = estY1;
+        if (r < 5) {
+          const searchStart = Math.round(estY1 - 4 * s);
+          const searchEnd = Math.min(Math.round(h * 0.89), Math.round(estY1 + 52 * s));
+          for (let yy = searchStart; yy <= searchEnd; yy++) {
+            if (!rowHasText(yy) && !rowHasText(yy + 1) && !rowHasText(yy + 2)) {
+              // 確認它不是在同一個格子內的大空白：看下面是否有亮度落差或陰影，否則取預期位置
+              if (yy <= estY1 + 8 * s) {
+                splitY = estY1;
+                break;
+              }
+              splitY = yy;
+              break;
+            }
+          }
+        }
+        rows.push({ y0: Math.round(curY), y1: Math.round(splitY) });
+        curY = splitY + expectedGapY;
+      }
+
+      return { colRanges, rows, s };
+    }
+
+    // 偵測單格內背景亮度
+    function estimateLocalBgLum(data, w, x0, y0, x1, y1) {
+      const samples = [];
+      const pad = 2;
+      for (let x = x0 + pad; x < x1 - pad; x += 3) {
+        samples.push(lumAt(data, (Math.min(y0 + pad, y1 - 1) * w + x) * 4));
+        samples.push(lumAt(data, (Math.max(y1 - pad - 1, y0) * w + x) * 4));
+      }
+      if (!samples.length) return 245;
+      samples.sort((a, b) => a - b);
+      // 取高分位（75%）作為背景亮度（避開陰影與字）
+      return samples[Math.floor(samples.length * 0.75)];
+    }
+
+    // 從單一文字區域切割水平文字行 + 刪除線/灰階判定 + 刪除線消除 + 放大強化
+    function extractCellTextBands(ctx, fullW, rect) {
+      const x0 = Math.max(0, rect.x0);
+      const y0 = Math.max(0, rect.y0);
+      const cw = Math.max(1, rect.x1 - x0);
+      const ch = Math.max(1, rect.y1 - y0);
+      const img = ctx.getImageData(x0, y0, cw, ch);
+      const d = img.data;
+
+      // 內縮避免邊框/圓角/陰影，並避開左上角日期數字區
+      const padX = Math.max(3, Math.round(cw * 0.055));
+      const padTop = Math.max(10, Math.round(ch * 0.23));
+      const padBot = Math.max(4, Math.round(ch * 0.04));
+
+      const rx0 = padX;
+      const rx1 = cw - padX;
+      const ry0 = padTop;
+      const ry1 = ch - padBot;
+      if (rx1 <= rx0 + 6 || ry1 <= ry0 + 6) return [];
+
+      const bgLum = estimateLocalBgLum(d, cw, rx0, ry0, rx1, ry1);
+      const inkThresh = 24;
+
+      const rowInkCount = new Int32Array(ch);
+      for (let y = ry0; y < ry1; y++) {
+        let cnt = 0;
+        for (let x = rx0; x < rx1; x++) {
+          const diff = bgLum - lumAt(d, (y * cw + x) * 4);
+          if (diff > inkThresh) cnt++;
+        }
+        rowInkCount[y] = cnt;
+      }
+
+      // 合併相鄰有墨水的列（允許 2px 小間隔）
+      const bands = [];
+      let inBand = false;
+      let startY = 0;
+      let gap = 0;
+      for (let y = ry0; y < ry1; y++) {
+        if (rowInkCount[y] >= 2) {
+          if (!inBand) {
+            inBand = true;
+            startY = y;
+          }
+          gap = 0;
+        } else if (inBand) {
+          gap++;
+          if (gap > 2) {
+            bands.push({ y0: startY, y1: y - gap + 1 });
+            inBand = false;
+          }
+        }
+      }
+      if (inBand) bands.push({ y0: startY, y1: ry1 });
+
+      const results = [];
+      for (const band of bands) {
+        const bh = band.y1 - band.y0;
+        if (bh < 6) continue;
+
+        let bx0 = rx1;
+        let bx1 = rx0;
+        const diffs = [];
+        for (let y = band.y0; y < band.y1; y++) {
+          for (let x = rx0; x < rx1; x++) {
+            const diff = bgLum - lumAt(d, (y * cw + x) * 4);
+            if (diff > inkThresh) {
+              if (x < bx0) bx0 = x;
+              if (x > bx1) bx1 = x;
+              diffs.push(diff);
+            }
+          }
+        }
+        const bw = bx1 - bx0 + 1;
+        if (bw < 10 || diffs.length < 18) continue;
+
+        diffs.sort((a, b) => a - b);
+        const p85Diff = diffs[Math.floor(diffs.length * 0.85)] || 0;
+
+        // 偵測中段連續水平刪除線
+        const midStart = band.y0 + Math.floor(bh * 0.30);
+        const midEnd = band.y0 + Math.ceil(bh * 0.72);
+        let maxRowFill = 0;
+        const strikeRows = [];
+        for (let y = midStart; y <= Math.min(band.y1 - 1, midEnd); y++) {
+          let hit = 0;
+          for (let x = bx0; x <= bx1; x++) {
+            if (bgLum - lumAt(d, (y * cw + x) * 4) > 20) hit++;
+          }
+          const fill = hit / bw;
+          if (fill > maxRowFill) maxRowFill = fill;
+          if (fill >= 0.70) strikeRows.push(y);
+        }
+
+        const hasStrikeLine = maxRowFill >= 0.73;
+
+        // 建立高對比白底黑字畫布供 OCR 辨識；若偵測到刪除線則先抹除線段（保留穿過線的垂直筆畫）
+        const padOut = 10;
+        const srcW = bw + 4;
+        const srcH = bh + 4;
+        const upscale = Math.max(2, Math.min(4, Math.round(44 / bh)));
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = (srcW + padOut * 2) * upscale;
+        outCanvas.height = (srcH + padOut * 2) * upscale;
+        const octx = outCanvas.getContext("2d");
+        octx.fillStyle = "#FFFFFF";
+        octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+        const tmp = document.createElement("canvas");
+        tmp.width = srcW;
+        tmp.height = srcH;
+        const tctx = tmp.getContext("2d");
+        const outData = tctx.createImageData(srcW, srcH);
+
+        const strikeTop = strikeRows.length ? Math.min(...strikeRows) : -1;
+        const strikeBot = strikeRows.length ? Math.max(...strikeRows) : -1;
+
+        for (let sy = 0; sy < srcH; sy++) {
+          const origY = band.y0 - 2 + sy;
+          for (let sx = 0; sx < srcW; sx++) {
+            const origX = bx0 - 2 + sx;
+            const outIdx = (sy * srcW + sx) * 4;
+            if (origY < 0 || origY >= ch || origX < 0 || origX >= cw) {
+              outData.data[outIdx] = outData.data[outIdx + 1] = outData.data[outIdx + 2] = 255;
+              outData.data[outIdx + 3] = 255;
+              continue;
+            }
+            const diff = bgLum - lumAt(d, (origY * cw + origX) * 4);
+            let isInk = diff > inkThresh;
+
+            // 若此像素位於刪除線列上，且上下兩側 2px 外沒有墨水（表示不是數字的垂直/曲線筆畫），抹除刪除線
+            if (isInk && hasStrikeLine && origY >= strikeTop && origY <= strikeBot) {
+              const upY = Math.max(0, strikeTop - 2);
+              const dnY = Math.min(ch - 1, strikeBot + 2);
+              const upInk = (bgLum - lumAt(d, (upY * cw + origX) * 4)) > inkThresh + 4;
+              const dnInk = (bgLum - lumAt(d, (dnY * cw + origX) * 4)) > inkThresh + 4;
+              if (!upInk && !dnInk) isInk = false;
+            }
+
+            // 正規化灰階強度（讓淺灰已約文字也變清楚黑字）
+            let g = 255;
+            if (isInk) {
+              const norm = Math.min(1, diff / Math.max(55, p85Diff));
+              g = Math.round(255 * Math.max(0, 1 - Math.pow(norm, 0.85) * 1.15));
+            }
+            outData.data[outIdx] = outData.data[outIdx + 1] = outData.data[outIdx + 2] = g;
+            outData.data[outIdx + 3] = 255;
+          }
+        }
+        tctx.putImageData(outData, 0, 0);
+        octx.imageSmoothingEnabled = true;
+        octx.drawImage(tmp, padOut * upscale, padOut * upscale, srcW * upscale, srcH * upscale);
+
+        results.push({
+          canvas: outCanvas,
+          p85Diff,
+          maxRowFill,
+          hasStrikeLine,
+          yCenter: (band.y0 + band.y1) / 2
+        });
+      }
+      return results;
+    }
+
+    // 修正 OCR 在時間與 Closed 上常見的誤認字元
+    function cleanOcrLineToSlotOrClosed(rawText) {
+      const s = String(rawText || "").trim().replace(/\s+/g, "");
+      if (!s) return null;
+
+      const lower = s.toLowerCase();
+      if (/^(closed|cl0sed|c1osed|ciosed|olosed|cosed|dlosed|dose|losed|off|0ff|公休|休)$/i.test(lower) ||
+          (lower.includes("clos") && lower.length <= 8) ||
+          (lower.includes("losed") && lower.length <= 8)) {
+        return { type: "closed" };
+      }
+
+      // 將常見混淆字元替換為數字
+      let mapped = s
+        .replace(/[OoDQ]/g, "0")
+        .replace(/[Il|!]/g, "1")
+        .replace(/[Zz]/g, "2")
+        .replace(/[Ss]/g, "5")
+        .replace(/[B]/g, "8")
+        .replace(/[g]/g, "9")
+        .replace(/[;.·,]/g, ":");
+
+      // 補救 4 碼數字如 1000 / 1330 / 0900 / 1900
+      let m = mapped.match(/(\d{1,2}):(\d{2})/);
+      if (m) {
+        let h = parseInt(m[1], 10);
+        let min = parseInt(m[2], 10);
+        if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+          return { type: "time", text: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` };
+        }
+      }
+
+      const digitsOnly = mapped.replace(/\D/g, "");
+      if (digitsOnly.length === 4) {
+        const h = parseInt(digitsOnly.slice(0, 2), 10);
+        const min = parseInt(digitsOnly.slice(2, 4), 10);
+        if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+          return { type: "time", text: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` };
+        }
+      } else if (digitsOnly.length === 3) {
+        const h = parseInt(digitsOnly.slice(0, 1), 10);
+        const min = parseInt(digitsOnly.slice(1, 3), 10);
+        if (h >= 0 && h <= 9 && min >= 0 && min <= 59) {
+          return { type: "time", text: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` };
+        }
+      }
+
+      return null;
+    }
+
+    function cropHeaderCanvas(ctx, w, h) {
+      const ch = Math.max(40, Math.round(h * 0.21));
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = ch;
+      const octx = c.getContext("2d");
+      octx.fillStyle = "#FFFFFF";
+      octx.fillRect(0, 0, w, ch);
+      octx.drawImage(ctx.canvas, 0, 0, w, ch, 0, 0, w, ch);
+      return c;
+    }
+
+    async function getTesseractWorker(lang = "eng") {
+      setProgress(true, "正在載入瀏覽器 OCR 辨識元件（首次約需數秒）…", 8);
+      await loadExternalScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+      try {
+        const worker = await Tesseract.createWorker(lang);
+        return worker;
+      } catch (err) {
+        if (lang !== "eng") {
+          const worker = await Tesseract.createWorker("eng");
+          return worker;
+        }
+        throw err;
+      }
+    }
+
+    // 偵測圖片是否接近 JC Nail Studio 9:16 比例
+    function looksLikeJcCalendarRatio(img) {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      return ratio >= 0.48 && ratio <= 0.64;
+    }
+
+    // 模式 A：JC 月曆格線精準辨識（含刪除線與灰階判斷）
+    async function recognizeJcCalendarImage(img, defaultYear, defaultMonth) {
+      const { ctx, w, h } = imageToCanvas(img, 1080);
+      const { colRanges, rows } = getJcGridCellRects(ctx, w, h);
+      const warnings = [];
+      let year = defaultYear;
+      let month = defaultMonth;
+
+      const worker = await getTesseractWorker("eng");
+      try {
+        if (importCancelRequested) return null;
+
+        // 1. 辨識頂部月份文字（例如 "January", "February"...）
+        setProgress(true, "正在辨識月份標題…", 15);
+        await worker.setParameters({ tessedit_pageseg_mode: "7" });
+        const headerCanvas = cropHeaderCanvas(ctx, w, h);
+        const headerRes = await worker.recognize(headerCanvas);
+        const headerText = (headerRes.data.text || "").trim();
+        const ymHeader = detectYearMonthFromText(headerText, defaultYear, defaultMonth);
+        if (ymHeader.detected) {
+          year = ymHeader.year;
+          month = ymHeader.month;
+        } else {
+          // 模糊比對英文月份
+          const cleanH = headerText.toLowerCase().replace(/[^a-z]/g, "");
+          for (const [mKey, mIdx] of Object.entries(MONTH_ABBR_MAP)) {
+            if (mKey.length >= 3 && cleanH.includes(mKey)) {
+              month = mIdx;
+              break;
+            }
+          }
+        }
+
+        // 2. 偵測每個 (r, c) 格子的文字區域（先做快速亮度判斷略過空格）
+        const firstDay = getMondayFirstDay(year, month);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        const cellsToScan = [];
+        for (let r = 0; r < rows.length; r++) {
+          for (let c = 0; c < 7; c++) {
+            const idx = r * 7 + c;
+            const dayNum = idx - firstDay + 1;
+            if (dayNum < 1 || dayNum > daysInMonth) continue;
+            const rect = {
+              x0: colRanges[c].x0,
+              x1: colRanges[c].x1,
+              y0: rows[r].y0,
+              y1: rows[r].y1
+            };
+            const bands = extractCellTextBands(ctx, w, rect);
+            if (bands.length > 0) {
+              cellsToScan.push({ dayNum, bands });
+            }
+          }
+        }
+
+        if (cellsToScan.length === 0) {
+          await worker.terminate();
+          return { year, month, days: {}, warnings: ["格線模式未偵測到時段文字，請試試「切換 OCR 模式重掃」改用通用辨識。"] };
+        }
+
+        // 3. 逐個 band 辨識文字並記錄 ink diff 參考值
+        await worker.setParameters({
+          tessedit_pageseg_mode: "7",
+          tessedit_char_whitelist: "0123456789:ClosedOffCldose"
+        });
+
+        const totalBands = cellsToScan.reduce((acc, c) => acc + c.bands.length, 0);
+        let done = 0;
+        const rawResults = []; // { dayNum, band, parsed }
+
+        for (const entry of cellsToScan) {
+          for (const band of entry.bands) {
+            if (importCancelRequested) {
+              await worker.terminate();
+              return null;
+            }
+            done++;
+            setProgress(
+              true,
+              `辨識月曆格線中（${entry.dayNum}日，${done}/${totalBands}）…`,
+              20 + (done / totalBands) * 75
+            );
+            const res = await worker.recognize(band.canvas);
+            const text = (res.data.text || "").trim();
+            const parsed = cleanOcrLineToSlotOrClosed(text);
+            rawResults.push({ dayNum: entry.dayNum, band, parsed, rawText: text });
+          }
+        }
+
+        await worker.terminate();
+
+        // 4. 計算「正常未劃掉時間」的參考墨水深度，輔助判斷灰階已約文字
+        const timeDiffs = rawResults
+          .filter(r => r.parsed && r.parsed.type === "time" && !r.band.hasStrikeLine)
+          .map(r => r.band.p85Diff)
+          .sort((a, b) => a - b);
+        const normalRefDiff = timeDiffs.length >= 2
+          ? timeDiffs[Math.floor(timeDiffs.length * 0.75)]
+          : 155;
+
+        const days = {};
+        rawResults.forEach(r => {
+          if (!r.parsed) {
+            if (r.rawText && r.rawText.length >= 2) {
+              warnings.push(`${month + 1}/${r.dayNum} 無法辨識片段：「${r.rawText}」`);
+            }
+            return;
+          }
+          if (r.parsed.type === "closed") {
+            days[r.dayNum] = { mode: "off", items: [] };
+          } else if (r.parsed.type === "time") {
+            const isMuted = r.band.p85Diff < normalRefDiff * 0.72;
+            const booked = r.band.hasStrikeLine || isMuted;
+            mergeParsedDay(days, r.dayNum, { mode: "open", items: [{ text: r.parsed.text, booked }] });
+          }
+        });
+
+        setProgress(true, "完成！", 100);
+        return { year, month, days, warnings };
+      } catch (err) {
+        try { await worker.terminate(); } catch (_) {}
+        throw err;
+      }
+    }
+
+    // 模式 B：通用任何時刻表圖片辨識（支援中英文文字列表與任意月曆表格式空間分群）
+    async function recognizeGeneralScheduleImage(img, defaultYear, defaultMonth) {
+      const { canvas, ctx, w, h } = imageToCanvas(img, 1400);
+      const worker = await getTesseractWorker("eng+chi_tra");
+      try {
+        if (importCancelRequested) {
+          await worker.terminate();
+          return null;
+        }
+        setProgress(true, "正在執行通用文字辨識（中英文 OCR）…", 30);
+        const res = await worker.recognize(canvas);
+        await worker.terminate();
+
+        const data = res.data || {};
+        const fullText = data.text || "";
+        setProgress(true, "正在分析日期與時段結構…", 88);
+
+        // 嘗試 1：清單式文字解析
+        const listResult = parseTimetableText(fullText, defaultYear, defaultMonth);
+        const listCount = Object.keys(listResult.days).length;
+
+        // 嘗試 2：空間座標月曆分群（針對非 JC 樣式的任何表格/月曆截圖）
+        const spatialResult = parseOcrWordsAsGrid(data.words || [], ctx, w, h, listResult.year, listResult.month);
+        const spatialCount = Object.keys(spatialResult.days).length;
+
+        setProgress(true, "完成！", 100);
+        if (spatialCount > listCount) {
+          return {
+            year: spatialResult.year,
+            month: spatialResult.month,
+            days: spatialResult.days,
+            warnings: spatialResult.warnings
+          };
+        }
+        if (listCount === 0 && spatialCount === 0) {
+          listResult.warnings.unshift("OCR 原始文字內容：\n" + (fullText.trim() || "（未偵測到文字）"));
+        }
+        return listResult;
+      } catch (err) {
+        try { await worker.terminate(); } catch (_) {}
+        throw err;
+      }
+    }
+
+    // 將 OCR 單字座標分群成 7 欄月曆
+    function parseOcrWordsAsGrid(words, ctx, w, h, defaultYear, defaultMonth) {
+      const days = {};
+      const warnings = [];
+      if (!words || words.length < 5) return { year: defaultYear, month: defaultMonth, days, warnings };
+
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+      const dayAnchors = [];
+      const tokens = [];
+
+      words.forEach(wd => {
+        const txt = String(wd.text || "").trim();
+        if (!txt || !wd.bbox) return;
+        const cx = (wd.bbox.x0 + wd.bbox.x1) / 2;
+        const cy = (wd.bbox.y0 + wd.bbox.y1) / 2;
+        if (/^(0?[1-9]|[12]\d|3[01])$/.test(txt)) {
+          dayAnchors.push({ day: parseInt(txt, 10), cx, cy, bbox: wd.bbox });
+        }
+        const cleaned = cleanOcrLineToSlotOrClosed(txt);
+        if (cleaned) {
+          // 偵測刪除線
+          let booked = false;
+          if (cleaned.type === "time") {
+            const bw = Math.max(1, wd.bbox.x1 - wd.bbox.x0);
+            const bh = Math.max(1, wd.bbox.y1 - wd.bbox.y0);
+            const y0 = Math.max(0, Math.floor(wd.bbox.y0 + bh * 0.35));
+            const y1 = Math.min(h - 1, Math.ceil(wd.bbox.y0 + bh * 0.70));
+            const x0 = Math.max(0, Math.floor(wd.bbox.x0));
+            const x1 = Math.min(w - 1, Math.ceil(wd.bbox.x1));
+            for (let y = y0; y <= y1; y++) {
+              let hits = 0;
+              for (let x = x0; x <= x1; x++) {
+                if (lumAt(imgData, (y * w + x) * 4) < 195) hits++;
+              }
+              if (hits / bw >= 0.78) {
+                booked = true;
+                break;
+              }
+            }
+          }
+          tokens.push({ ...cleaned, booked, cx, cy });
+        }
+      });
+
+      if (dayAnchors.length < 4 || tokens.length === 0) {
+        return { year: defaultYear, month: defaultMonth, days, warnings };
+      }
+
+      // 將每個時段/Closed token 配對給「在其正上方或同一格左上方最近」的日期數字
+      const cellW = w / 7;
+      const maxDx = cellW * 0.65;
+      const maxDy = h * 0.14;
+
+      tokens.forEach(tok => {
+        let best = null;
+        let bestScore = Infinity;
+        dayAnchors.forEach(a => {
+          const dy = tok.cy - a.cy;
+          const dx = Math.abs(tok.cx - a.cx);
+          if (dy >= -12 && dy <= maxDy && dx <= maxDx) {
+            const score = dx * 1.4 + dy;
+            if (score < bestScore) {
+              bestScore = score;
+              best = a;
+            }
+          }
+        });
+        if (best) {
+          if (tok.type === "closed") {
+            days[best.day] = { mode: "off", items: [] };
+          } else {
+            mergeParsedDay(days, best.day, { mode: "open", items: [{ text: tok.text, booked: tok.booked }] });
+          }
+        }
+      });
+
+      return { year: defaultYear, month: defaultMonth, days, warnings };
+    }
+
+    /* ========================================
+       12. 處理上傳檔案與貼上文字
+    ======================================== */
+    async function handleScheduleFileUpload(file) {
+      if (!file) return;
+      importCancelRequested = false;
+      const defaultYear = parseInt(importYearInput.value, 10) || parseInt(yearInput.value, 10);
+      const defaultMonth = parseInt(importMonthSelect.value, 10);
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+
+      try {
+        // 1. 圖片（先檢查是否含 PNG 內嵌資料，否則執行 OCR）
+        if (file.type.startsWith("image/") || /^(png|jpe?g|webp|bmp|gif)$/.test(ext)) {
+          setProgress(true, "正在讀取圖片…", 10);
+          const { img, dataUrl } = await loadImageFromFile(file);
+
+          if (ext === "png" || file.type === "image/png") {
+            const embedded = await extractScheduleMetadataFromPng(file);
+            if (embedded) {
+              const jsonRes = parseJsonSchedule(embedded, defaultYear, defaultMonth);
+              setProgress(false);
+              openImportPreviewModal({
+                year: jsonRes.year,
+                month: jsonRes.month,
+                sourceLabel: "PNG 內嵌原始資料（100% 精準）",
+                sourceKind: "exact",
+                ocrMode: null,
+                imageDataUrl: dataUrl,
+                imageElement: img,
+                days: jsonRes.days,
+                warnings: jsonRes.warnings,
+                extraCustomSlots: jsonRes.extraCustomSlots
+              });
+              return;
+            }
+          }
+
+          const useGrid = looksLikeJcCalendarRatio(img);
+          const ocrMode = useGrid ? "grid" : "general";
+          const result = useGrid
+            ? await recognizeJcCalendarImage(img, defaultYear, defaultMonth)
+            : await recognizeGeneralScheduleImage(img, defaultYear, defaultMonth);
+
+          if (!result || importCancelRequested) return;
+          setProgress(false);
+          openImportPreviewModal({
+            year: result.year,
+            month: result.month,
+            sourceLabel: useGrid ? "圖片格線辨識 (OCR)" : "通用圖片辨識 (中英文 OCR)",
+            sourceKind: "ocr",
+            ocrMode,
+            imageDataUrl: dataUrl,
+            imageElement: img,
+            days: result.days,
+            warnings: result.warnings,
+            extraCustomSlots: []
+          });
+          return;
+        }
+
+        // 2. Excel (.xlsx / .xls)
+        if (/^(xlsx|xls)$/.test(ext)) {
+          setProgress(true, "正在載入 Excel 解析元件…", 25);
+          await loadExternalScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js");
+          setProgress(true, "正在解析工作表內容…", 65);
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: "array" });
+          const firstSheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, raw: false });
+          const result = parseTimetableText(parseCsvRowsToText(rows), defaultYear, defaultMonth);
+          setProgress(false);
+          openImportPreviewModal({
+            year: result.year,
+            month: result.month,
+            sourceLabel: `Excel (${file.name})`,
+            sourceKind: "excel",
+            ocrMode: null,
+            imageDataUrl: null,
+            imageElement: null,
+            days: result.days,
+            warnings: result.warnings,
+            extraCustomSlots: []
+          });
+          return;
+        }
+
+        // 3. 純文字 / CSV / JSON / ICS
+        const text = await file.text();
+        if (ext === "json" || file.type === "application/json") {
+          const parsed = JSON.parse(text);
+          const res = parseJsonSchedule(parsed, defaultYear, defaultMonth);
+          openImportPreviewModal({
+            year: res.year,
+            month: res.month,
+            sourceLabel: res.exact ? "JSON 備份（100% 精準）" : "JSON 時刻表",
+            sourceKind: res.exact ? "exact" : "text",
+            ocrMode: null,
+            imageDataUrl: null,
+            imageElement: null,
+            days: res.days,
+            warnings: res.warnings,
+            extraCustomSlots: res.extraCustomSlots
+          });
+          return;
+        }
+
+        if (ext === "ics" || /BEGIN:VCALENDAR/i.test(text)) {
+          const res = parseIcsSchedule(text, defaultYear, defaultMonth);
+          openImportPreviewModal({
+            year: res.year,
+            month: res.month,
+            sourceLabel: "ICS 行事曆檔案",
+            sourceKind: "ics",
+            ocrMode: null,
+            imageDataUrl: null,
+            imageElement: null,
+            days: res.days,
+            warnings: res.warnings,
+            extraCustomSlots: []
+          });
+          return;
+        }
+
+        const res = (ext === "csv" || ext === "tsv")
+          ? parseCsvText(text, defaultYear, defaultMonth)
+          : parseTimetableText(text, defaultYear, defaultMonth);
+
+        openImportPreviewModal({
+          year: res.year,
+          month: res.month,
+          sourceLabel: `${ext.toUpperCase() || "TXT"} 文字解析`,
+          sourceKind: "text",
+          ocrMode: null,
+          imageDataUrl: null,
+          imageElement: null,
+          days: res.days,
+          warnings: res.warnings,
+          extraCustomSlots: []
+        });
+      } catch (err) {
+        setProgress(false);
+        alert(`解析失敗：${err.message || err}\n\n若您目前離線或無法載入 OCR 元件，也可以改用「貼上文字時刻表」或上傳 JSON/CSV/TXT 檔案。`);
+      }
+    }
+
+    function parsePastedSchedule() {
+      const raw = importPasteInput.value.trim();
+      if (!raw) {
+        alert("請先貼上時刻表文字內容！");
+        return;
+      }
+      const defaultYear = parseInt(importYearInput.value, 10) || parseInt(yearInput.value, 10);
+      const defaultMonth = parseInt(importMonthSelect.value, 10);
+      const res = parseTimetableText(raw, defaultYear, defaultMonth);
+      openImportPreviewModal({
+        year: res.year,
+        month: res.month,
+        sourceLabel: "貼上文字解析",
+        sourceKind: "text",
+        ocrMode: null,
+        imageDataUrl: null,
+        imageElement: null,
+        days: res.days,
+        warnings: res.warnings,
+        extraCustomSlots: []
+      });
+    }
+
+    async function reparseWithAlternativeMode() {
+      if (!currentPreviewState.imageElement) return;
+      const nextMode = currentPreviewState.ocrMode === "grid" ? "general" : "grid";
+      importPreviewModal.classList.remove("open");
+      importSourceModal.classList.add("open");
+      importCancelRequested = false;
+
+      try {
+        const res = nextMode === "grid"
+          ? await recognizeJcCalendarImage(currentPreviewState.imageElement, currentPreviewState.year, currentPreviewState.month)
+          : await recognizeGeneralScheduleImage(currentPreviewState.imageElement, currentPreviewState.year, currentPreviewState.month);
+        if (!res || importCancelRequested) return;
+        setProgress(false);
+        openImportPreviewModal({
+          year: res.year,
+          month: res.month,
+          sourceLabel: nextMode === "grid" ? "圖片格線辨識 (OCR)" : "通用圖片辨識 (中英文 OCR)",
+          sourceKind: "ocr",
+          ocrMode: nextMode,
+          imageDataUrl: currentPreviewState.imageDataUrl,
+          imageElement: currentPreviewState.imageElement,
+          days: res.days,
+          warnings: res.warnings,
+          extraCustomSlots: []
+        });
+      } catch (err) {
+        setProgress(false);
+        alert(`重新辨識失敗：${err.message || err}`);
+        importSourceModal.classList.remove("open");
+        importPreviewModal.classList.add("open");
+      }
+    }
+
+    /* ========================================
+       13. 月曆樣式預覽確認視窗與單日微調
+    ======================================== */
+    
+    function openImportPreviewModal(state) {
+      previewMultiSelectMode = false;
+      previewSelectedDays.clear();
+      previewLastClickedDay = null;
+      importSourceModal.classList.remove("open");
+      currentPreviewState = {
+        year: state.year,
+        month: state.month,
+        sourceLabel: state.sourceLabel,
+        sourceKind: state.sourceKind,
+        ocrMode: state.ocrMode,
+        imageDataUrl: state.imageDataUrl,
+        imageElement: state.imageElement,
+        showImage: !!state.imageDataUrl && window.innerWidth > 760,
+        days: state.days || {},
+        ignoredDays: new Set(),
+        warnings: state.warnings || [],
+        extraCustomSlots: state.extraCustomSlots || []
+      };
+
+      previewYearInput.value = currentPreviewState.year;
+      previewMonthSelect.value = currentPreviewState.month;
+      previewSourceBadge.textContent = currentPreviewState.sourceLabel;
+      previewSourceBadge.className = "preview-badge" + (
+        currentPreviewState.sourceKind === "exact" ? " exact" :
+        currentPreviewState.sourceKind === "ocr" ? " ocr" : ""
+      );
+
+      if (currentPreviewState.imageDataUrl) {
+        previewOrigImg.src = currentPreviewState.imageDataUrl;
+        toggleOrigImgBtn.style.display = "inline-flex";
+        updatePreviewImagePanelVisibility();
+      } else {
+        toggleOrigImgBtn.style.display = "none";
+        previewWorkspace.classList.remove("with-image");
+      }
+
+      if (currentPreviewState.ocrMode) {
+        reparseOcrBtn.style.display = "inline-flex";
+        reparseOcrBtn.textContent = currentPreviewState.ocrMode === "grid"
+          ? "改用通用文字 OCR 重掃"
+          : "改用月曆格線 OCR 重掃";
+      } else {
+        reparseOcrBtn.style.display = "none";
+      }
+
+      if (currentPreviewState.warnings.length > 0) {
+        previewWarningsBox.classList.add("active");
+        previewWarningsSummary.textContent = `辨識備註 / 未自動對應內容（${currentPreviewState.warnings.length} 項，點此展開檢查）`;
+        previewWarningsContent.textContent = currentPreviewState.warnings.join("\n");
+      } else {
+        previewWarningsBox.classList.remove("active");
+        previewWarningsBox.open = false;
+      }
+
+      renderPreviewCalendar();
+      importPreviewModal.classList.add("open");
+    }
+
+    function closeImportPreviewModal() {
+      importPreviewModal.classList.remove("open");
+    }
+
+    function updatePreviewImagePanelVisibility() {
+      previewWorkspace.classList.toggle("with-image", currentPreviewState.showImage && !!currentPreviewState.imageDataUrl);
+      toggleOrigImgBtn.textContent = currentPreviewState.showImage ? "隱藏原圖對照" : "查看原圖對照";
+    }
+
+    function togglePreviewImagePanel() {
+      currentPreviewState.showImage = !currentPreviewState.showImage;
+      updatePreviewImagePanelVisibility();
+    }
+
+    function changePreviewYearMonth() {
+      const y = parseInt(previewYearInput.value, 10);
+      const m = parseInt(previewMonthSelect.value, 10);
+      if (y >= 2020 && y <= 2040) currentPreviewState.year = y;
+      if (m >= 0 && m <= 11) currentPreviewState.month = m;
+      previewSelectedDays.clear();
+      previewLastClickedDay = null;
+      renderPreviewCalendar();
+    }
+    function updatePreviewBatchUI() {
+      const count = previewSelectedDays.size;
+      const showBar = previewMultiSelectMode || count > 0;
+      previewBatchBar.classList.toggle("open", showBar);
+      previewMultiSelectBtn.classList.toggle("active", previewMultiSelectMode);
+      previewMultiSelectBtn.textContent = previewMultiSelectMode ? "☑ 結束多選模式" : "☑ 多選模式";
+      previewBatchCount.textContent = `已選 ${count} 天`;
+
+      const disabled = count === 0;
+      batchEditSlotsBtn.disabled = disabled;
+      batchSetOffBtn.disabled = disabled;
+      batchClearBtn.disabled = disabled;
+    }
+
+    function togglePreviewMultiSelectMode() {
+      previewMultiSelectMode = !previewMultiSelectMode;
+      if (!previewMultiSelectMode) {
+        previewSelectedDays.clear();
+        previewLastClickedDay = null;
+      }
+      renderPreviewCalendar();
+    }
+
+    function selectPreviewDays(type) {
+      const year = currentPreviewState.year;
+      const month = currentPreviewState.month;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      if (type === "none") {
+        previewSelectedDays.clear();
+        previewLastClickedDay = null;
+      } else {
+        previewSelectedDays.clear();
+        for (let d = 1; d <= daysInMonth; d++) {
+          const isHol = isTaiwanHoliday(year, month, d);
+          const parsed = currentPreviewState.days[d];
+          const isEmpty = !parsed;          
+
+          if (
+            type === "all" ||
+            (type === "holiday" && isHol) ||
+            (type === "weekday" && !isHol) ||
+            (type === "empty" && isEmpty)
+          ) {
+            previewSelectedDays.add(d);
+          }
+        }
+      }
+      renderPreviewCalendar();
+    }
+
+    function handlePreviewCellClick(day, event) {
+      const hasModifier = event.ctrlKey || event.metaKey || event.shiftKey;
+      if (previewMultiSelectMode || hasModifier) {
+        if (!previewMultiSelectMode) previewMultiSelectMode = true;
+
+        if (event.shiftKey && previewLastClickedDay !== null) {
+          const start = Math.min(previewLastClickedDay, day);
+          const end = Math.max(previewLastClickedDay, day);
+          for (let d = start; d <= end; d++) {
+            previewSelectedDays.add(d);
+          }
+        } else {
+          if (previewSelectedDays.has(day)) {
+            previewSelectedDays.delete(day);
+          } else {
+            previewSelectedDays.add(day);
+          }
+        }
+        previewLastClickedDay = day;
+        renderPreviewCalendar();
+        return;
+      }
+      openPreviewDayEditor(day);
+    }
+
+    function applyBatchPreviewAction(action) {
+      if (previewSelectedDays.size === 0) return;
+      previewSelectedDays.forEach(day => {
+        if (action === "off") {
+          currentPreviewState.days[day] = { mode: "off", items: [] };
+        } else if (action === "empty") {
+          delete currentPreviewState.days[day];
+        }
+      });
+      renderPreviewCalendar();
+      const labelMap = { off: "設為 Closed", empty: "清空" };
+      showToast(`已將選取的 ${previewSelectedDays.size} 天${labelMap[action] || "更新"}。`);
+    }
+
+    function openBatchPreviewDayEditor() {
+      if (previewSelectedDays.size === 0) return;
+      previewEditIsBatch = true;
+      previewEditDayNum = null;
+
+      const sortedDays = Array.from(previewSelectedDays).sort((a, b) => a - b);
+      const previewText = sortedDays.length <= 6
+        ? sortedDays.map(d => `${d}日`).join("、")
+        : `${sortedDays.slice(0, 5).map(d => `${d}日`).join("、")}… 等`;
+
+      previewDayEditorTitle.textContent = `批次設定 ${sortedDays.length} 天`;
+      previewDayCompareNote.textContent = `套用範圍：${previewText}`;
+
+      const map = new Map();
+      timeSlots.forEach(s => {
+        map.set(s.label, { text: s.label, checked: false, booked: false });
+      });
+      previewEditItems = Array.from(map.values()).sort((a, b) =>
+        a.text.localeCompare(b.text, undefined, { numeric: true })
+      );
+      previewAddSlotInput.value = "";
+      setPreviewDayMode("open");
+      renderPreviewDaySlotList();
+      previewDayEditorModal.classList.add("open");
+    }
+
+    function renderPreviewCalendar() {
+      const year = currentPreviewState.year;
+      const month = currentPreviewState.month;
+      const firstDay = getMondayFirstDay(year, month);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const applyMode = (document.querySelector('input[name="applyMode"]:checked') || {}).value || "merge";
+
+      previewCalHeader.textContent = `${MONTH_NAMES[month]} ${year}`;
+      previewDaysGrid.innerHTML = "";
+
+      let openDays = 0;
+      let offDays = 0;
+      let totalSlots = 0;
+      let bookedSlots = 0;
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "preview-day-cell empty";
+        previewDaysGrid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = getDayKey(year, month, day);
+        const existing = dayData[key] || null;
+        const parsed = currentPreviewState.days[day] || null;
+
+        const cell = document.createElement("div");
+        cell.className = "preview-day-cell" + (isTaiwanHoliday(year, month, day) ? " holiday" : "");
+
+        let statusClass = "";
+        let tagText = "";
+        let tagClass = "";
+        if (parsed && !existing) {
+          statusClass = "status-new";
+          tagText = "新";
+          tagClass = "new";
+        } else if (parsed && existing && !areDayEntriesEqual(parsed, existing)) {
+          statusClass = "status-changed";
+          tagText = "變";
+          tagClass = "changed";
+        } else if (!parsed && existing && applyMode === "replace") {
+          statusClass = "status-changed";
+          tagText = "清";
+          tagClass = "changed";
+        }
+
+        if (statusClass) cell.classList.add(statusClass);
+        cell.onclick = (e) => handlePreviewCellClick(day, e);
+
+        if (previewSelectedDays.has(day)) cell.classList.add("selected");
+
+        const top = document.createElement("div");
+        top.className = "preview-day-top";
+        const num = document.createElement("div");
+        num.className = "preview-day-num";
+        num.textContent = String(day).padStart(2, "0");
+        top.appendChild(num);
+
+        if (tagText) {
+          const tag = document.createElement("span");
+          tag.className = `preview-status-tag ${tagClass}`;
+          tag.textContent = tagText;
+          top.appendChild(tag);
+        }
+
+        const content = document.createElement("div");
+        content.className = "preview-day-content";
+
+        // 決定此預覽格顯示的內容
+        const displayEntry = parsed;
+        if (displayEntry) {
+          if (displayEntry.mode === "off") offDays++;
+            else openDays++;
+
+          if (displayEntry.mode === "off") {
+            const off = document.createElement("div");
+            off.className = "preview-off-label";
+            off.textContent = "Closed";
+            content.appendChild(off);
+          } else {
+            const rows = [0, 1, 2].map(() => {
+              const r = document.createElement("div");
+              r.className = "preview-time-row";
+              return r;
+            });
+
+            const sorted = [...(displayEntry.items || [])].sort((a, b) =>
+              a.text.localeCompare(b.text, undefined, { numeric: true })
+            );
+
+            sorted.forEach(item => {
+              totalSlots++;
+              if (item.booked) bookedSlots++;
+              const span = document.createElement("div");
+              span.className = "preview-time-item" + (item.booked ? " booked" : "");
+              span.textContent = item.text;
+              span.title = "點一下切換刪除線（已約走）";
+              span.onclick = (e) => {
+                e.stopPropagation();
+                item.booked = !item.booked;
+                renderPreviewCalendar();
+              };              
+              rows[getTimeRowIndex(item.text)].appendChild(span);
+            });
+
+            rows.forEach(r => content.appendChild(r));
+          }
+        } else if (existing && applyMode === "merge") {
+          const hint = document.createElement("div");
+          hint.className = "preview-empty-hint";
+          hint.textContent = "保留原設定";
+          content.appendChild(hint);
+        }
+
+        cell.append(top, content);
+        previewDaysGrid.appendChild(cell);
+      }
+
+      const remaining = 42 - (firstDay + daysInMonth);
+      for (let i = 0; i < remaining; i++) {
+        const empty = document.createElement("div");
+        empty.className = "preview-day-cell empty";
+        previewDaysGrid.appendChild(empty);
+      }
+
+      previewStats.innerHTML =
+        `<span class="stat-pill">開放 <strong>${openDays}</strong> 天</span>` +
+        `<span class="stat-pill">Closed <strong>${offDays}</strong> 天</span>` +
+        `<span class="stat-pill">時段 <strong>${totalSlots}</strong> 個（已約 <strong>${bookedSlots}</strong>）</span>`;
+      updatePreviewBatchUI();
+    }
+
+    // 預覽單日微調小視窗
+    function openPreviewDayEditor(dayNum) {
+      previewEditIsBatch = false;
+      previewEditDayNum = dayNum;
+      const year = currentPreviewState.year;
+      const month = currentPreviewState.month;
+      const existing = dayData[getDayKey(year, month, dayNum)] || null;
+      const parsed = currentPreviewState.days[dayNum] || null;
+
+      previewDayEditorTitle.textContent = `${year}/${month + 1}/${dayNum} 預覽微調`;
+      previewDayCompareNote.textContent = `目前主月曆狀態：${formatDaySummary(existing)}`;
+
+      previewEditMode = !parsed ? "empty" : parsed.mode;
+
+      // 整合已解析的時段與常用時段供快速勾選
+      const map = new Map();
+      if (parsed && parsed.items) {
+        parsed.items.forEach(it => map.set(it.text, { text: it.text, checked: true, booked: !!it.booked }));
+      }
+      timeSlots.forEach(s => {
+        if (!map.has(s.label)) {
+          map.set(s.label, { text: s.label, checked: false, booked: false });
+        }
+      });
+      previewEditItems = Array.from(map.values()).sort((a, b) =>
+        a.text.localeCompare(b.text, undefined, { numeric: true })
+      );
+      previewAddSlotInput.value = "";
+
+      setPreviewDayMode(previewEditMode);
+      renderPreviewDaySlotList();
+      previewDayEditorModal.classList.add("open");
+    }
+
+    function setPreviewDayMode(mode) {
+      previewEditMode = mode;
+      previewDayEditorModal.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.pmode === mode);
+      });
+      previewDayTimeSection.style.display = mode === "open" ? "block" : "none";
+    }
+
+    function renderPreviewDaySlotList() {
+      previewDaySlotList.innerHTML = "";
+      previewEditItems.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "preview-slot-row";
+
+        const left = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = item.checked;
+        cb.onchange = () => { item.checked = cb.checked; };
+        left.append(cb, document.createTextNode(item.text));
+
+        const right = document.createElement("label");
+        right.className = "booked-toggle";
+        const bcb = document.createElement("input");
+        bcb.type = "checkbox";
+        bcb.checked = item.booked;
+        bcb.onchange = () => {
+          item.booked = bcb.checked;
+          if (bcb.checked) {
+            item.checked = true;
+            cb.checked = true;
+          }
+        };
+        right.append(bcb, document.createTextNode("已約（刪除線）"));
+
+        row.append(left, right);
+        previewDaySlotList.appendChild(row);
+      });
+    }
+
+    function addSlotInPreviewEditor() {
+      const raw = previewAddSlotInput.value.trim();
+      if (!raw) return;
+      raw.split(/[,，、;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
+        const norm = normalizeTimeToken(tok) || tok;
+        const found = previewEditItems.find(i => i.text === norm);
+        if (found) {
+          found.checked = true;
+        } else {
+          previewEditItems.push({ text: norm, checked: true, booked: false });
+        }
+      });
+      previewEditItems.sort((a, b) => a.text.localeCompare(b.text, undefined, { numeric: true }));
+      previewAddSlotInput.value = "";
+      setPreviewDayMode("open");
+      renderPreviewDaySlotList();
+    }
+
+    function savePreviewDayEditor() {
+      const targetDays = previewEditIsBatch
+      ? Array.from(previewSelectedDays)
+      : (previewEditDayNum !== null ? [previewEditDayNum] : []);
+      if (targetDays.length === 0) return;
+
+      const selectedItems = previewEditItems
+      .filter(i => i.checked)
+      .map(i => ({ text: i.text, booked: !!i.booked }));
+
+      targetDays.forEach(day => {
+        if (previewEditMode === "empty") {
+          delete currentPreviewState.days[day];
+        } else if (previewEditMode === "off") {
+          currentPreviewState.days[day] = { mode: "off", items: [] };
+        } else {
+          if (selectedItems.length === 0) {
+            delete currentPreviewState.days[day];
+          } else {
+            currentPreviewState.days[day] = {
+              mode: "open",
+              items: selectedItems.map(i => ({ text: i.text, booked: i.booked }))
+            };
+          }
+        }
+      });
+
+      const wasBatch = previewEditIsBatch;
+      closePreviewDayEditor();
+      renderPreviewCalendar();
+      updatePreviewBatchUI();
+      if (wasBatch) {
+      showToast(`已批次套用到 ${targetDays.length} 天！`);
+      }
+      }
+
+    function closePreviewDayEditor() {
+      previewDayEditorModal.classList.remove("open");
+      previewEditDayNum = null;
+      previewEditIsBatch = false;
+    }
+
+    // 確認回填至主月曆
+    function confirmImportApply() {
+      const year = currentPreviewState.year;
+      const month = currentPreviewState.month;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const applyMode = (document.querySelector('input[name="applyMode"]:checked') || {}).value || "merge";
+      const syncCustom = syncCustomSlotsCheck.checked;
+      const switchMonth = switchMonthAfterApplyCheck.checked;
+
+      // 儲存復原快照
+      lastImportSnapshot = {
+        year: parseInt(yearInput.value, 10),
+        month: parseInt(monthSelect.value, 10),
+        dayData: Object.fromEntries(Object.entries(dayData).map(([k, v]) => [k, cloneDayEntry(v)])),
+        timeSlots: timeSlots.map(s => ({ label: s.label, isCustom: !!s.isCustom }))
+      };
+
+      const discoveredSlots = new Set(currentPreviewState.extraCustomSlots || []);
+      let appliedCount = 0;
+
+      for (let day = 1; day <= daysInMonth; day++) {        
+        const key = getDayKey(year, month, day);
+        const parsed = currentPreviewState.days[day];
+
+        if (parsed) {
+          dayData[key] = cloneDayEntry(parsed);
+          appliedCount++;
+          if (parsed.mode === "open") {
+            (parsed.items || []).forEach(it => discoveredSlots.add(it.text));
+          }
+        } else if (applyMode === "replace") {
+          delete dayData[key];
+        }
+      }
+
+      if (syncCustom) {
+        Array.from(discoveredSlots).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(label => {
+          if (label && label !== "Closed" && !timeSlots.some(s => s.label === label)) {
+            timeSlots.push({ label, isCustom: true });
+          }
+        });
+      }
+
+      if (switchMonth) {
+        ensureYearInMainInput(year);
+        yearInput.value = year;
+        monthSelect.value = month;
+      }
+
+      undoImportBtn.disabled = false;
+      closeImportPreviewModal();
+      renderCalendar();
+      showToast(`已成功回填 ${year} 年 ${month + 1} 月，共套用 ${appliedCount} 天資料！`, 3500);
+    }
+
+    function undoLastImport() {
+      if (!lastImportSnapshot) return;
+      Object.keys(dayData).forEach(k => delete dayData[k]);
+      Object.entries(lastImportSnapshot.dayData).forEach(([k, v]) => {
+        dayData[k] = cloneDayEntry(v);
+      });
+      timeSlots.length = 0;
+      lastImportSnapshot.timeSlots.forEach(s => timeSlots.push({ label: s.label, isCustom: !!s.isCustom }));
+      ensureYearInMainInput(lastImportSnapshot.year);
+      yearInput.value = lastImportSnapshot.year;
+      monthSelect.value = lastImportSnapshot.month;
+      lastImportSnapshot = null;
+      undoImportBtn.disabled = true;
+      renderCalendar();
+      showToast("已復原至匯入前的月曆狀態。");
+    }
+
+    /* ========================================
+       14. 事件監聽與初始化
+    ======================================== */
+    bgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        stretchImageToInstagramStory(event.target.result, (stretchedDataUrl) => {
+          customBgDataUrl = stretchedDataUrl;
+          calendarCanvas.style.backgroundImage = `url('${customBgDataUrl}')`;
+          calendarCanvas.classList.add("has-bg");
+          clearBgBtn.disabled = false;
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+
+    scheduleFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleScheduleFileUpload(file);
+    });
+
+    scheduleDropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      scheduleDropzone.classList.add("dragover");
+    });
+    scheduleDropzone.addEventListener("dragleave", () => {
+      scheduleDropzone.classList.remove("dragover");
+    });
+    scheduleDropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      scheduleDropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleScheduleFileUpload(file);
+    });
+
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) closeModal();
+    });
+    importSourceModal.addEventListener("click", (e) => {
+      if (e.target === importSourceModal) closeImportSourceModal();
+    });
+    previewDayEditorModal.addEventListener("click", (e) => {
+      if (e.target === previewDayEditorModal) closePreviewDayEditor();
+    });
+
+    const onYearMonthChange = () => {
+      mainSelectedDays.clear();
+      mainLastClickedDay = null;
+      renderCalendar();
+    };
+    yearInput.addEventListener("change", onYearMonthChange);
+    monthSelect.addEventListener("change", onYearMonthChange);
+    window.addEventListener("resize", fitCanvasToScreen);
+    // 按住 Ctrl / Cmd / Shift 時自動開啟主月曆多選模式與淺藍工具列
+    window.addEventListener("keydown", (e) => {
+      // 如果目前有打開任何彈跳視窗（編輯/匯入/預覽），就不觸發主月曆多選
+      if (
+        editModal.classList.contains("open") ||
+        importSourceModal.classList.contains("open") ||
+        importPreviewModal.classList.contains("open") ||
+        previewDayEditorModal.classList.contains("open")
+      ) return;
+
+      if ((e.key === "Control" || e.key === "Shift" || e.key === "Meta") && !mainMultiSelectMode) {
+        mainMultiSelectMode = true;
+        renderCalendar();
+      }
+    });
+
+    // 預設顯示下個月
+    const now = new Date();
+    const isDec = now.getMonth() === 11;
+    yearInput.value = isDec ? now.getFullYear() + 1 : now.getFullYear();
+    monthSelect.value = isDec ? 0 : now.getMonth() + 1;
+
+    // 產生 QR Code
+    new QRCode(document.getElementById("qrcode"), {
+      text: "https://pencilnow.app/@jcnailstudio",
+      width: 56,
+      height: 56,
+      colorDark: "#4A4A4A",
+      colorLight: "#FFFFFF",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    renderCalendar();
+    fitCanvasToScreen();
+  </script>
+</body>
+</html>
